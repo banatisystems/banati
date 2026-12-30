@@ -1,0 +1,181 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Banati - Elective Subjects</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box;font-family:Arial,sans-serif}
+body{margin:0;background:#f3f7fc;color:#17233b}
+.header{background:linear-gradient(135deg,#08265c,#1677ff);color:white;padding:24px}
+.header h1{margin:0;font-size:28px}.header p{margin:6px 0 0;color:#dbeafe}
+.wrap{max-width:1250px;margin:22px auto;padding:0 16px 30px}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;margin-bottom:16px}
+.left,.right{display:flex;gap:10px;flex-wrap:wrap}
+button,a.btn{border:0;padding:12px 17px;border-radius:10px;font-weight:bold;cursor:pointer;text-decoration:none;display:inline-block}
+.back{background:white;color:#08265c;border:1px solid #d7e2f0}
+.saveAll{background:#1677ff;color:white}
+.search{padding:12px 14px;border:1px solid #d7e2f0;border-radius:10px;min-width:260px}
+.card{background:white;border-radius:18px;box-shadow:0 10px 28px rgba(16,42,76,.11);overflow:auto}
+table{width:100%;border-collapse:collapse;min-width:1050px}
+th{background:#08265c;color:white;padding:14px 12px;text-align:left;font-size:14px}
+td{padding:10px;border-bottom:1px solid #edf2f7;vertical-align:middle}
+tr:hover td{background:#f8fbff}
+select,input{width:100%;padding:11px;border:1px solid #d7e2f0;border-radius:9px;background:white}
+.lessons{text-align:center;font-weight:bold;color:#08265c}
+.update{background:#1677ff;color:white;width:100%;margin-bottom:7px}
+.delete{background:#fee2e2;color:#b91c1c;width:100%}
+.msg{padding:13px 15px;border-radius:11px;margin-bottom:14px;display:none;font-weight:bold}
+.ok{display:block;background:#dcfce7;color:#166534}
+.err{display:block;background:#fee2e2;color:#991b1b}
+.warn{background:#fef3c7;color:#92400e;padding:4px 8px;border-radius:20px;font-size:12px;font-weight:bold}
+</style>
+</head>
+<body>
+<div class="header">
+<h1>🎯 Elective Subjects</h1>
+<p>Update department, slot and lessons per week</p>
+</div>
+
+<div class="wrap">
+<div class="toolbar">
+<div class="left">
+<a class="btn back" href="dashboard.html">&lt; Back to dashboard</a>
+<input class="search" id="search" placeholder="Search subject..." oninput="render()">
+</div>
+<div class="right">
+<button class="saveAll" onclick="updateAll()">💾 Update all</button>
+</div>
+</div>
+
+<div class="msg" id="msg"></div>
+
+<div class="card">
+<table>
+<thead>
+<tr>
+<th>Subject</th>
+<th style="width:220px">Department</th>
+<th style="width:220px">Slot</th>
+<th style="width:130px">Lessons / Week</th>
+<th style="width:125px">Action</th>
+</tr>
+</thead>
+<tbody id="tbody"><tr><td colspan="5">Loading...</td></tr></tbody>
+</table>
+</div>
+</div>
+
+<script>
+const SUPABASE_URL="https://qtzmstwfvmglttnlxolu.supabase.co";
+const SUPABASE_ANON_KEY="sb_publishable_0tyt37Aj_woa9DlFNkB6YA_-l74ZuJI";
+const db=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+const $=id=>document.getElementById(id);
+let rows=[],departments=[],slots=[];
+
+function showMsg(t,ok=true){
+ let m=$('msg');m.textContent=t;m.className='msg '+(ok?'ok':'err');
+ setTimeout(()=>m.className='msg',4000);
+}
+function esc(v){return String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;')}
+
+async function loadAll(){
+ let [o,d,s]=await Promise.all([
+  db.from('subjectofferings').select('*').eq('isdeleted',false).order('offeringid'),
+  db.from('departments').select('departmentid,departmentname').eq('isdeleted',false).order('departmentname'),
+  db.from('slots').select('slotid,slotname').order('slotid')
+ ]);
+ if(o.error)return showMsg(o.error.message,false);
+ if(d.error)return showMsg('Departments: '+d.error.message,false);
+ if(s.error)return showMsg('Slots: '+s.error.message,false);
+ rows=o.data||[];departments=d.data||[];slots=s.data||[];
+ render();
+}
+
+function deptOptions(selected){
+ return '<option value="">Select department</option>'+departments.map(x=>
+ `<option value="${x.departmentid}" ${x.departmentid==selected?'selected':''}>${esc(x.departmentname)}</option>`).join('');
+}
+function slotOptions(selected){
+ return '<option value="">Select slot</option>'+slots.map(x=>
+ `<option value="${x.slotid}" ${x.slotid==selected?'selected':''}>${esc(x.slotname)}</option>`).join('');
+}
+
+function render(){
+ let q=$('search').value.trim().toLowerCase();
+ let list=rows.filter(r=>!q||(r.subjectname||'').toLowerCase().includes(q));
+ $('tbody').innerHTML=list.length?list.map(r=>{
+  let i=rows.indexOf(r);
+  let incomplete=!r.departmentid||!r.slotid||!r.lessonsperweek;
+  return `<tr>
+   <td><b>${esc(r.subjectname)}</b>${incomplete?' <span class="warn">Incomplete</span>':''}</td>
+   <td><select id="dept${i}">${deptOptions(r.departmentid)}</select></td>
+   <td><select id="slot${i}">${slotOptions(r.slotid)}</select></td>
+   <td><input class="lessons" type="number" min="1" id="lessons${i}" value="${r.lessonsperweek??''}"></td>
+   <td>
+    <button class="update" onclick="updateRow(${i})">Update</button>
+    <button class="delete" onclick="deleteRow(${i})">Delete</button>
+   </td>
+  </tr>`;
+ }).join(''):'<tr><td colspan="5">No records found.</td></tr>';
+}
+
+function collect(i){
+ let deptId=$('dept'+i).value,slotId=$('slot'+i).value;
+ let dept=departments.find(x=>x.departmentid==deptId);
+ let slot=slots.find(x=>x.slotid==slotId);
+ return {
+  departmentid:deptId?Number(deptId):null,
+  department:dept?dept.departmentname:null,
+  slotid:slotId?Number(slotId):null,
+  slotname:slot?slot.slotname:null,
+  lessonsperweek:Number($('lessons'+i).value)
+ };
+}
+function valid(i,x){
+ if(!x.departmentid)return rows[i].subjectname+': Select department.';
+ if(!x.slotid)return rows[i].subjectname+': Select slot.';
+ if(!x.lessonsperweek||x.lessonsperweek<=0)return rows[i].subjectname+': Enter lessons per week.';
+ return '';
+}
+
+async function updateRow(i){
+ let x=collect(i),v=valid(i,x);
+ if(v)return showMsg(v,false);
+ let {error}=await db.from('subjectofferings').update(x)
+  .eq('offeringid',rows[i].offeringid);
+ if(error)return showMsg(error.message,false);
+ await db.from('subjects').update({defaultlessonsperweek:x.lessonsperweek})
+  .eq('subjectid',rows[i].subjectid);
+ showMsg(rows[i].subjectname+' updated successfully.');
+ loadAll();
+}
+
+async function updateAll(){
+ for(let i=0;i<rows.length;i++){
+  if(!$('dept'+i))continue;
+  let x=collect(i),v=valid(i,x);
+  if(v)return showMsg(v,false);
+  let {error}=await db.from('subjectofferings').update(x)
+   .eq('offeringid',rows[i].offeringid);
+  if(error)return showMsg(error.message,false);
+  await db.from('subjects').update({defaultlessonsperweek:x.lessonsperweek})
+   .eq('subjectid',rows[i].subjectid);
+ }
+ showMsg('All elective subjects updated successfully.');
+ loadAll();
+}
+
+async function deleteRow(i){
+ if(!confirm('Mark '+rows[i].subjectname+' as deleted?'))return;
+ let {error}=await db.from('subjectofferings')
+  .update({isdeleted:true}).eq('offeringid',rows[i].offeringid);
+ if(error)return showMsg(error.message,false);
+ showMsg(rows[i].subjectname+' deleted.');
+ loadAll();
+}
+loadAll();
+</script>
+</body>
+</html>

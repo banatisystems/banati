@@ -1,0 +1,667 @@
+﻿<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Banati - Admit Learners</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box;font-family:Arial,sans-serif}body{margin:0;background:#f4f6fb;color:#17233b}
+header{background:#0f2a5c;color:#fff;padding:16px 20px;display:flex;justify-content:space-between}header a{color:#fff;text-decoration:none}
+main{max-width:1280px;margin:auto;padding:20px}.card{background:#fff;border-radius:16px;padding:20px;box-shadow:0 2px 10px rgba(0,0,0,.06)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px}h3{color:#0f2a5c}
+label{display:block;margin:12px 0 5px;font-weight:bold;font-size:14px}input,select{width:100%;padding:11px;border:1px solid #d0d7e6;border-radius:8px}
+.buttons{margin-top:20px;display:flex;gap:10px;flex-wrap:wrap}button{padding:12px 16px;border:0;border-radius:8px;cursor:pointer;background:#e8edf7}
+button:disabled{opacity:.45;cursor:not-allowed}.save{background:#159947;color:#fff}.admit,.editon{background:#0f2a5c;color:#fff}
+.exit{background:#d92d20;color:#fff}.update{background:#808080;color:#fff}.update.blue{background:#0f2a5c}.update.red{background:#d92d20}
+.printready{background:#159947!important;color:#fff!important;font-weight:bold}
+.searchrow{display:flex;gap:10px;margin:15px 0}.searchrow input{flex:1}
+#photo{width:150px;height:170px;object-fit:cover;border:1px solid #ccc;border-radius:8px;background:#eee}
+.step{display:none}.step.active{display:block}.req{color:red}
+.enrolled{margin-top:16px}.enrolled table{width:100%;border-collapse:collapse;font-size:13px}
+.enrolled th,.enrolled td{padding:6px;border-bottom:1px solid #e3e8f2;text-align:left}
+.enrolled th{background:#0f2a5c;color:#fff}.enrolled tbody tr{cursor:pointer}
+.pager{display:flex;gap:10px;align-items:center;margin-top:8px}
+#roleMsg{padding:12px;border-radius:8px;background:#eff6ff;margin-bottom:14px;font-weight:bold}
+#docStatus{font-size:13px;margin-top:10px;color:#0f2a5c;font-weight:bold;line-height:1.7}
+</style></head><body>
+<header><b>BANATI</b><a href="dashboard.html">&lt; Back to Dashboard</a></header>
+<main><div class="card">
+<h2>Admit Learners</h2><div id="roleMsg">Checking login...</div>
+<div class="searchrow"><input id="search" placeholder="Search Adm No or Name">
+<button onclick="doSearch()">Search</button></div>
+
+<div class="step active" id="step1"><h3>1. Learner Details</h3><div class="grid">
+<div>
+<img id="photo"><input type="file" id="file" accept="image/*" style="display:none">
+<div class="buttons"><button onclick="document.getElementById('file').click()">UPLOAD PHOTO</button></div>
+<div id="docStatus"></div>
+<label>Academic Year <span class="req">*</span></label><select id="academicyear"></select>
+<label>Level <span class="req">*</span></label><select id="level"></select>
+<label>Grade <span class="req">*</span></label><select id="grade"></select>
+<label>Pathway</label><select id="pathway" disabled></select>
+<label>Stream <span class="req">*</span></label><select id="stream"></select>
+<label>Print Learner</label><select id="printlearner"></select>
+</div>
+<div>
+<label>Adm / Assessment No <span class="req">*</span></label><input id="admno">
+<label>First Name <span class="req">*</span></label><input id="firstname">
+<label>Last Name <span class="req">*</span></label><input id="lastname">
+<label>Other Names</label><input id="othernames">
+<label>Gender <span class="req">*</span></label>
+<select id="gender"><option value="">Select</option><option>Male</option><option>Female</option></select>
+<label>Date of Birth</label><input type="date" id="dateofbirth">
+<label>KEMIS No</label><input id="kemisno">
+<label>Birth Certificate No</label><input id="birthcertno">
+<label>Upload Birth Certificate</label><input type="file" id="birthcertfile" accept="image/*,.pdf">
+<div class="enrolled"><h3>Enrolled Learners</h3>
+<table><thead><tr><th>No</th><th>Adm</th><th>Name</th><th>Gender</th><th>Grade</th><th>Stream</th></tr></thead>
+<tbody id="enrolledList"></tbody></table>
+<div class="pager"><button id="btnEnrPrev" onclick="enrPage--;renderEnrolled()">Back</button>
+<span id="enrPageInfo"></span><button id="btnEnrNext" onclick="enrPage++;renderEnrolled()">Next</button></div>
+</div>
+</div></div>
+<div class="buttons"><button class="admit" onclick="goStep(2)">NEXT &gt;</button></div></div>
+
+<div class="step" id="step2"><h3>2. Parent / Guardian Details</h3><div class="grid">
+<div><h3>Father</h3><label>Father Name</label><input id="fathername">
+<label>Father Phone</label><input id="fatherphone">
+<label>Upload Father ID</label><input type="file" id="fatheridfile" accept="image/*,.pdf"></div>
+<div><h3>Mother</h3><label>Mother Name</label><input id="mothername">
+<label>Mother Phone</label><input id="motherphone">
+<label>Upload Mother ID</label><input type="file" id="motheridfile" accept="image/*,.pdf"></div>
+<div><h3>Guardian</h3><label>Guardian Name</label><input id="guardianname">
+<label>Guardian Phone</label><input id="guardianphone">
+<label>Guardian Relation</label><input id="guardianrelation"></div>
+</div><div class="buttons"><button onclick="goStep(1)">&lt; BACK</button>
+<button class="admit" onclick="goStep(3)">NEXT &gt;</button></div></div>
+
+<div class="step" id="step3"><h3>3. Administrative Details</h3><div class="grid">
+<div><label>County <span class="req">*</span></label><input id="county">
+<label>Subcounty <span class="req">*</span></label><input id="subcounty">
+<label>Location</label><input id="location"></div>
+<div><label>Sub Location</label><input id="sublocation">
+<label>Village</label><input id="village">
+<label>Religion</label><input id="religion"></div>
+</div><div class="buttons"><button onclick="goStep(2)">&lt; BACK</button></div></div>
+
+<div class="buttons">
+<button onclick="move(-1)">PREVIOUS</button><button onclick="move(1)">NEXT</button>
+<button class="save" id="btnSave" onclick="saveLearner()" disabled>SAVE</button>
+<button class="admit" onclick="admit()">Admit Learner</button>
+<button id="btnEdit" onclick="editMode()">EDIT</button>
+<button class="update" id="btnUpdate" onclick="updateLearner()" disabled>UPDATE DETAILS</button>
+<button onclick="clearFilters()">CLEAR FILTERS</button>
+<button id="btnPrintAll" onclick="printLearners('all')" disabled>LEVEL LEARNERS</button>
+<button id="btnPrintGrade" onclick="printLearners('grade')" disabled>GRADE LEARNERS</button>
+<button id="btnPrintStream" onclick="printLearners('stream')" disabled>STREAM LEARNERS</button>
+<button id="btnPrintProfile" onclick="printLearnerProfile()" disabled>LEARNER PROFILE</button>
+<button id="btnPrintDocs" onclick="printDocuments()">PRINT DOCUMENTS</button>
+<button class="exit" onclick="exitForm()">EXIT</button>
+</div></div>
+<div id="printModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99;padding:10px">
+<div style="background:#fff;height:100%;border-radius:12px;display:flex;flex-direction:column;overflow:hidden">
+<div style="display:flex;gap:10px;align-items:center;padding:10px;background:#0f2a5c;color:#fff">
+<b id="printTitle" style="flex:1">Print Preview</b>
+<button onclick="doPrint()" style="background:#159947;color:#fff">PRINT / SAVE PDF</button>
+<button onclick="closePrint()">CLOSE</button></div>
+<iframe id="printFrame" style="flex:1;width:100%;border:0;background:#fff"></iframe>
+</div></div></main>
+<script>
+const SUPABASE_URL="https://qtzmstwfvmglttnlxolu.supabase.co";
+const SUPABASE_ANON_KEY="sb_publishable_0tyt37Aj_woa9DlFNkB6YA_-l74ZuJI";
+const db=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+const $=id=>document.getElementById(id);
+const sectionNames={1:'Primary',2:'Junior',3:'Senior'};
+let currentUser=null,currentSchool=null,myClass=null;
+try{currentUser=JSON.parse(localStorage.getItem('banatiUser')||'null')}catch(e){}
+try{currentSchool=JSON.parse(localStorage.getItem('banatiSchool')||'null')}catch(e){}
+function mySchoolId(){return currentUser.schoolid}
+function mySection(){return +currentUser.section}
+function isAdminUser(){return currentUser.type!=='teacher'}
+function canManage(){return isAdminUser()||!!myClass}
+let levels=[],years=[],pathwaysAll=[],current=null,editing=false,dirty=false,photoFile=null;
+let list=[],idx=-1,blink=null,curStep=1,printBusy=false,enrolled=[],enrPage=0;
+function v(id){return $(id).value.trim()}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function fill(id,rows,val,txt){$(id).innerHTML='<option value="">Select</option>'+rows.map(r=>`<option value="${r[val]}">${esc(r[txt])}</option>`).join('')}
+function hasPathway(){let l=levels.find(x=>x.levelid==$('level').value);return !!(l&&l.haspathway)}
+function refreshButtons(){$('btnSave').disabled=editing||curStep!==3;$('btnUpdate').disabled=!editing||curStep!==3}
+function setDirty(){if(editing){dirty=true;$('btnUpdate').className='update red';refreshButtons()}}
+document.querySelectorAll('input,select').forEach(e=>e.addEventListener('change',setDirty));
+function setBusy(busy,btn,label){
+ document.querySelectorAll('button').forEach(b=>b.disabled=busy);
+ if(busy){btn.dataset.old=btn.textContent;btn.textContent=label;btn.disabled=true}
+ else{if(btn.dataset.old)btn.textContent=btn.dataset.old;refreshButtons();renderEnrolled();refreshPrintBtns()}
+}
+function allowedEnrollment(e){
+ if(!e||!levels.some(l=>l.levelid==e.levelid))return false;
+ if(!myClass)return true;
+ return e.academicyearid==myClass.academicyearid&&e.gradeid==myClass.gradeid&&e.streamid==myClass.streamid;
+}
+async function allowedLearnerIds(){
+ let q=db.from('enrollments').select('*').eq('schoolid',mySchoolId()).eq('isactive',true);
+ if(myClass)q=q.eq('academicyearid',myClass.academicyearid).eq('gradeid',myClass.gradeid).eq('streamid',myClass.streamid);
+ let r=await q;
+ return (r.data||[]).filter(allowedEnrollment).map(e=>e.learnerid);
+}
+function lockClassFields(){
+ if(!myClass)return;
+ ['academicyear','level','grade','stream','pathway'].forEach(id=>$(id).disabled=true);
+}
+function classSelectionOk(){
+ if(!myClass)return true;
+ let ok=$('academicyear').value==myClass.academicyearid&&$('grade').value==myClass.gradeid&&$('stream').value==myClass.streamid;
+ if(!ok)alert('BLOCKED: Class Teacher can admit/edit own class only.');
+ return ok;
+}
+async function setupClassTeacher(){
+ if(isAdminUser()){
+  $('roleMsg').textContent=(currentUser.name||'')+' - '+(currentUser.role||'')+' - '+sectionNames[mySection()]+' Section';
+  return true;
+ }
+ if(!currentUser.teacherid){alert('Learners is for administrators and Class Teachers only.');location.href='dashboard.html';return false}
+ let r=await db.from('classteachers').select('*')
+  .eq('schoolid',mySchoolId()).eq('section',mySection()).eq('teacherid',currentUser.teacherid)
+  .eq('isactive',true).eq('isdeleted',false).order('classteacherid',{ascending:false}).limit(1);
+ if(r.error||!r.data||!r.data.length){
+  alert('Learners is for administrators and Class Teachers only.');location.href='dashboard.html';return false;
+ }
+ myClass=r.data[0];
+ let g=await db.from('grades').select('*').eq('gradeid',myClass.gradeid).maybeSingle();
+ if(!g.data){alert('Your class grade was not found. Contact DOS.');location.href='dashboard.html';return false}
+ $('academicyear').value=myClass.academicyearid;
+ $('level').value=g.data.levelid;
+ await loadGrades();
+ $('grade').value=myClass.gradeid;
+ let s=await db.from('streams').select('*').eq('streamid',myClass.streamid).maybeSingle();
+ if(s.data&&s.data.pathwayid)$('pathway').value=s.data.pathwayid;
+ await loadStreams();
+ $('stream').value=myClass.streamid;
+ $('roleMsg').textContent=(currentUser.name||'')+' - Class Teacher - '+g.data.gradename+' '+(s.data?s.data.streamname:'');
+ lockClassFields();await loadEnrolled();
+ return true;
+}
+async function loadBase(){
+ if(!currentUser||!currentUser.schoolid||!currentUser.section){location.href='login.html';return}
+ let [y,l,p,s]=await Promise.all([
+  db.from('academicyears').select('*').order('yearname',{ascending:false}),
+  db.from('levels').select('*').eq('sectionorder',mySection()).order('levelid'),
+  db.from('pathways').select('*').order('pathwayname'),
+  db.from('schools').select('*').eq('schoolid',mySchoolId()).maybeSingle()]);
+ years=y.data||[];fill('academicyear',years,'academicyearid','yearname');
+ levels=l.data||[];fill('level',levels,'levelid','levelname');
+ pathwaysAll=p.data||[];fill('pathway',pathwaysAll,'pathwayid','pathwayname');
+ if(s.data)currentSchool=s.data;
+ fill('grade',[],'gradeid','gradename');fill('stream',[],'streamid','streamname');
+ if(!await setupClassTeacher())return;
+ refreshButtons();refreshPrintBtns();
+}
+async function loadGrades(){
+ fill('grade',[],'gradeid','gradename');fill('stream',[],'streamid','streamname');
+ $('pathway').disabled=!hasPathway()||!!myClass;
+ if($('level').value){
+  let g=await db.from('grades').select('*').eq('levelid',$('level').value).order('gradeid');
+  fill('grade',g.data||[],'gradeid','gradename');
+ }
+}
+async function loadStreams(){
+ fill('stream',[],'streamid','streamname');
+ if(!$('grade').value)return;
+ let q=db.from('streams').select('*').eq('gradeid',$('grade').value).eq('isdeleted',false).order('streamname');
+ if(hasPathway()&&$('pathway').value)q=q.eq('pathwayid',$('pathway').value);
+ let s=await q,rows=s.data||[];
+ fill('stream',rows,'streamid','streamname');
+ $('stream').disabled=!!myClass;
+ if(rows.length===1)$('stream').value=rows[0].streamid;}
+function validateStep(n){
+ if(n==1){
+  if(!v('admno')){alert('Enter Adm / Assessment No.');return false}
+  if(!v('firstname')||!v('lastname')){alert('Enter First and Last Name.');return false}
+  if(!$('gender').value){alert('Select Gender.');return false}
+  if(!$('academicyear').value||!$('level').value||!$('grade').value){alert('Select Academic Year, Level and Grade.');return false}
+  if(hasPathway()&&!$('pathway').value){alert('Select Pathway. Required for Senior.');return false}
+  if(!$('stream').value){alert('Select Stream.');return false}
+ }
+ if(n==2){
+  let f=v('fathername')&&v('fatherphone'),m=v('mothername')&&v('motherphone');
+  let g=v('guardianname')&&v('guardianphone')&&v('guardianrelation');
+  if((v('fathername')||v('fatherphone'))&&!f){alert('Complete Father Name and Phone.');return false}
+  if((v('mothername')||v('motherphone'))&&!m){alert('Complete Mother Name and Phone.');return false}
+  if((v('guardianname')||v('guardianphone')||v('guardianrelation'))&&!g){alert('Complete Guardian Name, Phone and Relation.');return false}
+  if(!f&&!m&&!g){alert('Complete Father OR Mother OR Guardian details.');return false}
+ }
+ if(n==3&&(!v('county')||!v('subcounty'))){alert('Enter County and Subcounty.');return false}
+ return true;
+}
+function validate(){return validateStep(1)&&validateStep(2)&&validateStep(3)}
+function goStep(n){if(n>curStep&&!validateStep(curStep))return;goStepForce(n);window.scrollTo(0,0)}
+function goStepForce(n){
+ curStep=n;
+ document.querySelectorAll('.step').forEach(s=>s.classList.remove('active'));
+ $('step'+n).classList.add('active');refreshButtons();
+}
+function learnerData(){
+ let o={schoolid:mySchoolId()};
+ ['admno','firstname','lastname','othernames','gender','kemisno','birthcertno',
+ 'fathername','fatherphone','mothername','motherphone','guardianname','guardianphone',
+ 'guardianrelation','county','subcounty','location','sublocation','village','religion']
+ .forEach(id=>o[id]=v(id)||null);
+ o.dateofbirth=$('dateofbirth').value||null;
+ o.photofilename=photoFile?v('admno')+'.jpg':(current?current.photofilename:null);
+ o.birthcerturl=current?current.birthcerturl:null;
+ o.fatheridurl=current?current.fatheridurl:null;
+ o.motheridurl=current?current.motheridurl:null;
+ return o;
+}
+function enrollData(id){
+ return{learnerid:id,schoolid:mySchoolId(),academicyearid:+$('academicyear').value,
+ levelid:+$('level').value,gradeid:+$('grade').value,
+ pathwayid:hasPathway()?+$('pathway').value:null,streamid:+$('stream').value,isactive:true};
+}
+async function checkDuplicate(){
+ let r=await db.from('learners').select('learnerid,admno,firstname,lastname')
+  .eq('schoolid',mySchoolId()).eq('admno',v('admno'));
+ if(r.error)return r.error.message;
+ let rows=(r.data||[]).filter(x=>!current||x.learnerid!=current.learnerid);
+ return rows.length?'BLOCKED: Adm / Assessment No already exists for '+rows[0].firstname+' '+rows[0].lastname:'';
+}
+async function compressImage(file){
+ if(!file.type.startsWith('image/'))return file;
+ return new Promise((resolve,reject)=>{
+  let img=new Image();
+  img.onload=()=>{
+   let c=document.createElement('canvas'),scale=Math.min(1,800/img.width);
+   c.width=img.width*scale;c.height=img.height*scale;
+   c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+   c.toBlob(b=>resolve(new File([b],'photo.jpg',{type:'image/jpeg'})),'image/jpeg',0.82);
+  };
+  img.onerror=reject;img.src=URL.createObjectURL(file);
+ });
+}
+async function uploadOne(file,name){
+ if(!file)return null;
+ let f=await compressImage(file);
+ let ext=f.type=='application/pdf'?'pdf':'jpg';
+ let path=name+'.'+ext;
+ let r=await db.storage.from('learner-photos').upload(path,f,{upsert:true,contentType:f.type});
+ if(r.error)throw r.error;
+ return path;
+}
+async function uploadAll(id){
+ let o={};
+ if(photoFile)o.photofilename=await uploadOne(photoFile,v('admno'));
+ if($('birthcertfile').files[0])o.birthcerturl=await uploadOne($('birthcertfile').files[0],v('admno')+'_birthcert');
+ if($('fatheridfile').files[0])o.fatheridurl=await uploadOne($('fatheridfile').files[0],v('admno')+'_fatherid');
+ if($('motheridfile').files[0])o.motheridurl=await uploadOne($('motheridfile').files[0],v('admno')+'_motherid');
+ if(Object.keys(o).length){
+  let r=await db.from('learners').update(o).eq('learnerid',id).eq('schoolid',mySchoolId());
+  if(r.error)throw r.error;
+ }
+}
+function docUrl(name){return name?db.storage.from('learner-photos').getPublicUrl(name).data.publicUrl:''}
+function showPhoto(name){if(name)$('photo').src=docUrl(name);else $('photo').removeAttribute('src')}
+function showDocStatus(l){
+ $('docStatus').innerHTML=
+  'Photo: '+(l.photofilename?'Uploaded':'Missing')+'<br>'+
+  'Birth Certificate: '+(l.birthcerturl?'Uploaded':'Missing')+'<br>'+
+  'Father ID: '+(l.fatheridurl?'Uploaded':'Missing')+'<br>'+
+  'Mother ID: '+(l.motheridurl?'Uploaded':'Missing');
+}
+$('file').onchange=async e=>{
+ if(!v('admno')){alert('Enter Adm / Assessment No first');e.target.value='';return}
+ let f=e.target.files[0];if(!f)return;
+ try{photoFile=await compressImage(f);$('photo').src=URL.createObjectURL(photoFile)}
+ catch(err){alert('Could not process image.');photoFile=null}
+ setDirty();
+};
+async function saveLearner(){
+ if(editing){alert('You are in EDIT mode. Click UPDATE not SAVE.');return}
+ if(!canManage()||!classSelectionOk()||!validate())return;
+ let btn=$('btnSave');setBusy(true,btn,'SAVING, PLEASE WAIT...');
+ try{
+  let dup=await checkDuplicate();if(dup){alert(dup);return}
+  let ins=await db.from('learners').insert(learnerData()).select().single();
+  if(ins.error)throw ins.error;
+  let en=await db.from('enrollments').insert(enrollData(ins.data.learnerid)).select().single();
+  if(en.error)throw en.error;
+  if(en.data&&en.data.enrollmentid){
+   let u=await db.from('learners').update({enrollmentid:en.data.enrollmentid})
+    .eq('learnerid',ins.data.learnerid).eq('schoolid',mySchoolId());
+   if(u.error)throw u.error;
+  }
+  await uploadAll(ins.data.learnerid);
+  alert('Saved successfully!');list=[];await clearForm();
+ }catch(e){alert('NOT SAVED. Check network and click SAVE to retry.\n\n'+(e.message||e))}
+ finally{setBusy(false,btn)}
+}
+async function updateLearner(){
+ if(!current){alert('Search learner first.');return}
+ if(!canManage()||!classSelectionOk()||!validate())return;
+ let btn=$('btnUpdate');setBusy(true,btn,'UPDATING, PLEASE WAIT...');
+ try{
+  let dup=await checkDuplicate();if(dup){alert(dup);return}
+  let u=await db.from('learners').update(learnerData())
+   .eq('learnerid',current.learnerid).eq('schoolid',mySchoolId());
+  if(u.error)throw u.error;
+  let e=await db.from('enrollments').select('enrollmentid')
+   .eq('learnerid',current.learnerid).eq('schoolid',mySchoolId()).maybeSingle();
+  if(e.error)throw e.error;
+  let en=e.data
+   ?await db.from('enrollments').update(enrollData(current.learnerid))
+     .eq('learnerid',current.learnerid).eq('schoolid',mySchoolId())
+   :await db.from('enrollments').insert(enrollData(current.learnerid));
+  if(en.error)throw en.error;
+  await uploadAll(current.learnerid);
+  alert('Learner updated successfully!');list=[];await clearForm();
+ }catch(e){alert('NOT UPDATED. Check network and click UPDATE to retry.\n\n'+(e.message||e))}
+ finally{setBusy(false,btn)}
+}
+async function doSearch(){
+ let q=v('search');if(!q)return;
+ let r=await db.from('learners').select('*').eq('schoolid',mySchoolId())
+  .or(`admno.eq.${q},firstname.ilike.%${q}%,lastname.ilike.%${q}%,othernames.ilike.%${q}%`);
+ if(r.error){alert(r.error.message);return}
+ let ids=await allowedLearnerIds();
+ let rows=(r.data||[]).filter(l=>ids.includes(l.learnerid));
+ if(!rows.length){alert(myClass?'Learner does not exist in your class.':'Learner does not exist in your section.');return}
+ await loadLearner(rows[0]);
+ if(confirm(`Found: ${rows[0].firstname} ${rows[0].lastname}. Do you want to EDIT?`))editMode();
+}
+async function loadLearner(l){
+ current=l;
+ ['admno','firstname','lastname','othernames','gender','kemisno','birthcertno',
+ 'fathername','fatherphone','mothername','motherphone','guardianname','guardianphone',
+ 'guardianrelation','location','sublocation','village','religion','county','subcounty']
+ .forEach(id=>$(id).value=l[id]||'');
+ $('dateofbirth').value=l.dateofbirth||'';
+ showPhoto(l.photofilename);showDocStatus(l);
+ let e=await db.from('enrollments').select('*')
+  .eq('learnerid',l.learnerid).eq('schoolid',mySchoolId()).maybeSingle();
+ if(!allowedEnrollment(e.data)){alert('BLOCKED: Learner is outside your section/class.');current=null;return}
+ $('academicyear').value=e.data.academicyearid;
+ $('level').value=e.data.levelid;
+ await loadGrades();
+ $('grade').value=e.data.gradeid;
+ if(e.data.pathwayid)$('pathway').value=e.data.pathwayid;
+ await loadStreams();
+ $('stream').value=e.data.streamid;
+ await loadEnrolled();
+ $('printlearner').value=l.learnerid;
+ dirty=false;goStepForce(1);lockClassFields();refreshPrintBtns();
+}
+function editMode(){
+ if(!current){alert('Search learner first to edit.');return}
+ editing=true;dirty=false;$('btnEdit').className='editon';
+ $('btnUpdate').className='update blue';
+ clearInterval(blink);
+ blink=setInterval(()=>{if(editing&&!dirty)$('btnUpdate').classList.toggle('blue')},400);
+ refreshButtons();
+}
+async function clearForm(){
+ current=null;editing=false;dirty=false;photoFile=null;clearInterval(blink);
+ document.querySelectorAll('input').forEach(i=>{if(i.id!=='search')i.value=''});
+ $('gender').value='';$('docStatus').innerHTML='';showPhoto('');
+ $('btnEdit').className='';$('btnUpdate').className='update';
+ if(myClass){await setupClassTeacher()}
+ else{
+  ['academicyear','level','pathway'].forEach(i=>$(i).value='');
+  fill('grade',[],'gradeid','gradename');fill('stream',[],'streamid','streamname');
+  $('pathway').disabled=true;enrolled=[];renderEnrolled();
+ }
+ goStepForce(1);
+}
+async function admit(){
+ if(editing&&dirty){alert('You cannot add new before updating. Click UPDATE.');return}
+ await clearForm();$('admno').focus();
+}
+async function move(d){
+ if(editing&&dirty){alert('You cannot move before updating. Click UPDATE.');return}
+ if(!list.length){
+  let ids=await allowedLearnerIds();
+  let r=ids.length
+   ?await db.from('learners').select('*').eq('schoolid',mySchoolId()).in('learnerid',ids).order('learnerid')
+   :{data:[]};
+  list=r.data||[];
+ }
+ if(!list.length)return;
+ if(idx<0)idx=d>0?0:list.length-1;
+ else idx=Math.min(Math.max(idx+d,0),list.length-1);
+ await loadLearner(list[idx]);
+}
+function exitForm(){
+ if(editing&&dirty){alert('You cannot exit before updating. Click UPDATE.');return}
+ location.href='dashboard.html';
+}
+async function clearFilters(){
+ if(myClass){await setupClassTeacher();return}
+ ['academicyear','level','pathway'].forEach(i=>$(i).value='');
+ fill('grade',[],'gradeid','gradename');fill('stream',[],'streamid','streamname');
+ $('pathway').disabled=true;enrolled=[];renderEnrolled();
+ alert('Filters cleared. Select Academic Year and Level.');
+}
+async function loadEnrolled(){
+ enrPage=0;
+ if(!$('academicyear').value||!$('level').value){enrolled=[];renderEnrolled();return}
+ let q=db.from('enrollments').select('*').eq('schoolid',mySchoolId())
+  .eq('academicyearid',$('academicyear').value).eq('levelid',$('level').value).eq('isactive',true);
+ if(myClass)q=q.eq('gradeid',myClass.gradeid).eq('streamid',myClass.streamid);
+ else{
+  if($('grade').value)q=q.eq('gradeid',$('grade').value);
+  if($('stream').value)q=q.eq('streamid',$('stream').value);
+  if(hasPathway()&&$('pathway').value)q=q.eq('pathwayid',$('pathway').value);
+ }
+ let r=await q;if(r.error){alert(r.error.message);return}
+ let ids=(r.data||[]).map(e=>e.learnerid);
+ let lr=ids.length?await db.from('learners')
+  .select('learnerid,admno,firstname,lastname,othernames,gender')
+  .eq('schoolid',mySchoolId()).in('learnerid',ids):{data:[]};
+ let gr=await db.from('grades').select('gradeid,gradename');
+ let sr=await db.from('streams').select('streamid,streamname');
+ let lm={},gm={},sm={};
+ (lr.data||[]).forEach(x=>lm[x.learnerid]=x);
+ (gr.data||[]).forEach(x=>gm[x.gradeid]=x.gradename);
+ (sr.data||[]).forEach(x=>sm[x.streamid]=x.streamname);
+ enrolled=(r.data||[]).filter(e=>lm[e.learnerid]).map(e=>{
+  let l=lm[e.learnerid];
+  return{learnerid:e.learnerid,admno:l.admno||'',
+   name:[l.firstname,l.lastname,l.othernames].filter(Boolean).join(' '),
+   gender:l.gender||'',grade:gm[e.gradeid]||'',stream:sm[e.streamid]||'',gradeid:e.gradeid};
+ }).sort((a,b)=>a.gradeid-b.gradeid||a.stream.localeCompare(b.stream)||a.name.localeCompare(b.name));
+ renderEnrolled();
+}
+function renderEnrolled(){
+ let pages=Math.max(1,Math.ceil(enrolled.length/10));
+ if(enrPage>=pages)enrPage=pages-1;if(enrPage<0)enrPage=0;
+ let rows=enrolled.slice(enrPage*10,enrPage*10+10);
+ $('enrolledList').innerHTML=rows.length?rows.map((x,i)=>
+  `<tr onclick="pickEnrolled(${x.learnerid})"><td>${enrPage*10+i+1}</td><td>${esc(x.admno)}</td><td>${esc(x.name)}</td><td>${esc(x.gender)}</td><td>${esc(x.grade)}</td><td>${esc(x.stream)}</td></tr>`
+ ).join(''):'<tr><td colspan="6">No enrolled learners</td></tr>';
+ $('enrPageInfo').textContent='Page '+(enrPage+1)+' of '+pages+' ('+enrolled.length+' learners)';
+ $('btnEnrPrev').disabled=enrPage==0;$('btnEnrNext').disabled=enrPage>=pages-1;
+ let keep=$('printlearner').value;
+ if($('academicyear').value&&$('level').value&&$('grade').value&&$('stream').value){
+  $('printlearner').innerHTML='<option value="">Select learner for profile / documents</option>'+
+   enrolled.map(x=>`<option value="${x.learnerid}">${esc(x.admno)} - ${esc(x.name)}</option>`).join('');
+  if(enrolled.some(x=>x.learnerid==keep))$('printlearner').value=keep;
+ }else $('printlearner').innerHTML='<option value="">Select Year, Level, Grade and Stream first</option>';
+ refreshPrintBtns();
+}
+async function pickEnrolled(id){
+ let r=await db.from('learners').select('*').eq('learnerid',id).eq('schoolid',mySchoolId()).maybeSingle();
+ if(r.error){alert(r.error.message);return}
+ if(r.data)await loadLearner(r.data);}
+
+function selText(id){let e=$(id);return e.value?e.selectedOptions[0].text:''}
+function refreshPrintBtns(){
+ if(printBusy)return;
+ let y=$('academicyear').value,l=$('level').value,g=$('grade').value;
+ let s=$('stream').value,p=$('printlearner').value;
+ let set=(id,on)=>{let b=$(id);if(!b)return;b.disabled=!on;b.className=on?'printready':''};
+ set('btnPrintAll',y&&l);set('btnPrintGrade',y&&l&&g);
+ set('btnPrintStream',y&&l&&g&&s);set('btnPrintProfile',y&&l&&g&&s&&p);
+}
+function openPrint(title,html){
+ $('printTitle').textContent=title;$('printFrame').srcdoc=html;
+ $('printModal').style.display='block';
+}
+function closePrint(){$('printModal').style.display='none';$('printFrame').srcdoc=''}
+function doPrint(){let f=$('printFrame');f.focus();setTimeout(()=>f.contentWindow.print(),300)}
+async function fetchPrintLearners(scope){
+ let q=db.from('enrollments').select('*').eq('schoolid',mySchoolId())
+  .eq('academicyearid',$('academicyear').value).eq('levelid',$('level').value).eq('isactive',true);
+ if(myClass)q=q.eq('gradeid',myClass.gradeid).eq('streamid',myClass.streamid);
+ else{
+  if(scope=='grade'||scope=='stream')q=q.eq('gradeid',$('grade').value);
+  if(scope=='stream')q=q.eq('streamid',$('stream').value);
+ }
+ let r=await q;if(r.error)throw r.error;
+ let ids=(r.data||[]).map(e=>e.learnerid);
+ let lr=ids.length?await db.from('learners')
+  .select('learnerid,admno,firstname,lastname,othernames,gender')
+  .eq('schoolid',mySchoolId()).in('learnerid',ids):{data:[]};
+ let gr=await db.from('grades').select('gradeid,gradename');
+ let sr=await db.from('streams').select('streamid,streamname');
+ let lm={},gm={},sm={};
+ (lr.data||[]).forEach(x=>lm[x.learnerid]=x);
+ (gr.data||[]).forEach(x=>gm[x.gradeid]=x.gradename);
+ (sr.data||[]).forEach(x=>sm[x.streamid]=x.streamname);
+ return (r.data||[]).filter(e=>lm[e.learnerid]).map(e=>{
+  let l=lm[e.learnerid];
+  return{learnerid:e.learnerid,admno:l.admno||'',
+   name:[l.firstname,l.lastname,l.othernames].filter(Boolean).join(' '),
+   gender:l.gender||'',grade:gm[e.gradeid]||'',stream:sm[e.streamid]||'',gradeid:e.gradeid};
+ }).sort((a,b)=>a.gradeid-b.gradeid||a.stream.localeCompare(b.stream)||a.name.localeCompare(b.name));
+}
+async function printLearners(scope){
+ if(printBusy)return;
+ let btn=$(scope=='all'?'btnPrintAll':scope=='grade'?'btnPrintGrade':'btnPrintStream');
+ printBusy=true;setBusy(true,btn,'EXPORTING, PLEASE WAIT...');
+ try{
+  let rows=await fetchPrintLearners(scope);
+  if(!rows.length){alert('No learners found.');return}
+  let boys=rows.filter(x=>x.gender=='Male').length;
+  let girls=rows.filter(x=>x.gender=='Female').length;
+  let title=scope=='all'?'LEVEL LEARNERS':scope=='grade'?'GRADE LEARNERS':'STREAM LEARNERS';
+  let scopeText=[sectionNames[mySection()]+' Section',selText('academicyear'),selText('level'),
+   scope!='all'?selText('grade'):'',scope=='stream'?selText('stream'):''].filter(Boolean).join(' | ');
+  let body=rows.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x.admno)}</td><td>${esc(x.name)}</td><td>${esc(x.gender)}</td><td>${esc(x.grade)}</td><td>${esc(x.stream)}</td></tr>`).join('');
+  openPrint(title,`<!DOCTYPE html><html><head><meta charset="UTF-8"><style>
+  @page{size:A4 portrait;margin:10mm}body{font-family:Arial,sans-serif;color:#17233b}
+  h1,h2{text-align:center;color:#0f2a5c;margin:2px}.scope{text-align:center;font-weight:bold;margin:8px}
+  table{width:100%;border-collapse:collapse;font-size:12px}th{background:#0f2a5c;color:#fff;padding:7px;text-align:left}
+  td{border:1px solid #c9d2e3;padding:6px}.foot{margin-top:10px;font-weight:bold}
+  </style></head><body>
+  <h1>${esc(currentSchool?currentSchool.schoolname:'BANATI')}</h1><h2>${title}</h2>
+  <div class="scope">${esc(scopeText)}</div>
+  <table><thead><tr><th>No</th><th>Adm No</th><th>Name</th><th>Gender</th><th>Grade</th><th>Stream</th></tr></thead>
+  <tbody>${body}</tbody></table>
+  <div class="foot">Total Learners: ${rows.length} &nbsp; Boys: ${boys} &nbsp; Girls: ${girls}</div>
+  </body></html>`);
+ }catch(e){alert('PRINT FAILED.\n\n'+(e.message||e))}
+ finally{printBusy=false;setBusy(false,btn)}
+}
+async function printLearnerProfile(){
+ if(printBusy)return;
+ let btn=$('btnPrintProfile');printBusy=true;setBusy(true,btn,'EXPORTING, PLEASE WAIT...');
+ try{
+  let id=$('printlearner').value;
+  let r=await db.from('learners').select('*').eq('learnerid',id).eq('schoolid',mySchoolId()).maybeSingle();
+  if(r.error||!r.data){alert('Learner not found.');return}
+  let l=r.data;
+  let e=await db.from('enrollments').select('*').eq('learnerid',id).eq('schoolid',mySchoolId()).maybeSingle();
+  let en=e.data||{};
+  if(!allowedEnrollment(en)){alert('BLOCKED: Learner is outside your section/class.');return}
+  let gr=await db.from('grades').select('*'),sr=await db.from('streams').select('*');
+  let nm=(a,idv,k,n)=>{let x=(a||[]).find(z=>z[k]==idv);return x?x[n]:''};
+  let name=[l.firstname,l.lastname,l.othernames].filter(Boolean).join(' ');
+  let photo=l.photofilename?docUrl(l.photofilename):'';
+  let row=(a,b,c,d)=>`<tr><td class="lab">${a}</td><td>${esc(b||'-')}</td><td class="lab">${c}</td><td>${esc(d||'-')}</td></tr>`;
+  openPrint('Learner Profile',`<!DOCTYPE html><html><head><meta charset="UTF-8"><style>
+  @page{size:A4 portrait;margin:10mm}body{font-family:Arial,sans-serif;color:#17233b;font-size:12px}
+  h1,h2{text-align:center;color:#0f2a5c;margin:2px}.top{display:flex;gap:16px;margin:12px 0}
+  .photo{width:130px;height:150px;object-fit:cover;border:2px solid #0f2a5c;border-radius:6px}
+  .nophoto{width:130px;height:150px;border:2px solid #0f2a5c;display:flex;align-items:center;justify-content:center}
+  h3{background:#0f2a5c;color:#fff;padding:7px 10px;font-size:13px;margin:14px 0 0}
+  table{width:100%;border-collapse:collapse}td{border:1px solid #c9d2e3;padding:7px}
+  td.lab{width:22%;background:#eef2fa;font-weight:bold;color:#0f2a5c}
+  .sign{display:flex;justify-content:space-between;margin-top:26px}.sign div{width:45%;border-top:1px solid #333;padding-top:5px}
+  </style></head><body>
+  <h1>${esc(currentSchool?currentSchool.schoolname:'BANATI')}</h1><h2>LEARNER PROFILE</h2>
+  <div class="top">${photo?`<img class="photo" src="${photo}">`:'<div class="nophoto">NO PHOTO</div>'}
+  <div><h2>${esc(name)}</h2><p><b>Adm No:</b> ${esc(l.admno||'-')}</p>
+  <p><b>Gender:</b> ${esc(l.gender||'-')}</p>
+  <p><b>Grade:</b> ${esc(nm(gr.data,en.gradeid,'gradeid','gradename'))}
+  <b>Stream:</b> ${esc(nm(sr.data,en.streamid,'streamid','streamname'))}</p></div></div>
+  <h3>LEARNER DETAILS</h3><table>
+  ${row('First Name',l.firstname,'Last Name',l.lastname)}
+  ${row('Other Names',l.othernames,'Gender',l.gender)}
+  ${row('Date of Birth',l.dateofbirth,'Birth Certificate No',l.birthcertno)}
+  ${row('KEMIS No',l.kemisno,'Adm No',l.admno)}</table>
+  <h3>ACADEMIC INFORMATION</h3><table>
+  ${row('Academic Year',nm(years,en.academicyearid,'academicyearid','yearname'),'Level',nm(levels,en.levelid,'levelid','levelname'))}
+  ${row('Grade',nm(gr.data,en.gradeid,'gradeid','gradename'),'Stream',nm(sr.data,en.streamid,'streamid','streamname'))}
+  </table>
+  <h3>PARENT / GUARDIAN DETAILS</h3><table>
+  ${row('Father Name',l.fathername,'Father Phone',l.fatherphone)}
+  ${row('Mother Name',l.mothername,'Mother Phone',l.motherphone)}
+  ${row('Guardian Name',l.guardianname,'Guardian Phone',l.guardianphone)}
+  ${row('Guardian Relation',l.guardianrelation,'','')}</table>
+  <h3>ADMINISTRATIVE DETAILS</h3><table>
+  ${row('County',l.county,'Subcounty',l.subcounty)}
+  ${row('Location',l.location,'Sub Location',l.sublocation)}
+  ${row('Village',l.village,'Religion',l.religion)}</table>
+  <div class="sign"><div>Parent / Guardian Signature</div><div>School Stamp / Signature</div></div>
+  <p>Printed: ${new Date().toLocaleDateString('en-GB')}</p>
+  </body></html>`);
+ }catch(e){alert('PRINT FAILED.\n\n'+(e.message||e))}
+ finally{printBusy=false;setBusy(false,btn)}
+}
+async function printDocuments(){
+ let id=($('printlearner')&&$('printlearner').value)||(current&&current.learnerid);
+ if(!id)return alert('Search learner first, or select learner for documents.');
+ let r=await db.from('learners').select('*').eq('learnerid',id).eq('schoolid',mySchoolId()).maybeSingle();
+ if(r.error||!r.data)return alert('Learner not found in your school.');
+ let enr=await db.from('enrollments').select('*').eq('learnerid',id).eq('schoolid',mySchoolId()).maybeSingle();
+ if(!allowedEnrollment(enr.data))return alert('BLOCKED: Learner is outside your section/class.');
+ let l=r.data;
+ let name=[l.firstname,l.lastname,l.othernames].filter(Boolean).join(' ');
+ let docs=[
+  ['Learner Photo',l.photofilename],
+  ['Birth Certificate',l.birthcerturl],
+  ['Father ID',l.fatheridurl],
+  ['Mother ID',l.motheridurl]
+ ].filter(x=>x[1]);
+ if(!docs.length)return alert('No documents uploaded for this learner.');
+ let pages=docs.map(d=>{
+  let url=docUrl(d[1]);
+  let isPdf=String(d[1]).toLowerCase().endsWith('.pdf');
+  return `<div class="page"><h2>${esc(d[0])}</h2>${isPdf?`<iframe src="${url}"></iframe>`:`<img src="${url}">`}</div>`;
+ }).join('');
+ openPrint('Learner Documents',`<!DOCTYPE html><html><head><meta charset="UTF-8"><style>
+ @page{size:A4 portrait;margin:10mm}body{font-family:Arial,sans-serif;color:#17233b}
+ h1{text-align:center;color:#0f2a5c}.sub{text-align:center;font-weight:bold;margin-bottom:12px}
+ h2{background:#0f2a5c;color:#fff;padding:8px 10px;font-size:14px}
+ .page{page-break-after:always;text-align:center}
+ img{max-width:100%;max-height:240mm;object-fit:contain;border:1px solid #c9d2e3}
+ iframe{width:100%;height:240mm;border:1px solid #c9d2e3}
+ </style></head><body>
+ <h1>${esc(currentSchool?currentSchool.schoolname:'BANATI')}</h1>
+ <div class="sub">LEARNER DOCUMENTS<br>${esc(name)} | Adm No: ${esc(l.admno||'')}</div>
+ ${pages}</body></html>`);
+}
+$('level').onchange=async()=>{
+ $('pathway').value='';
+ await loadGrades();setDirty();refreshPrintBtns();loadEnrolled();
+};
+$('grade').onchange=async()=>{
+ if(hasPathway()&&!$('pathway').value){
+  fill('stream',[],'streamid','streamname');$('pathway').focus();
+ }else await loadStreams();
+ setDirty();refreshPrintBtns();loadEnrolled();
+};
+$('pathway').onchange=async()=>{await loadStreams();setDirty();loadEnrolled()};
+$('academicyear').onchange=()=>{loadEnrolled();refreshPrintBtns()};
+$('stream').onchange=()=>{loadEnrolled();refreshPrintBtns()};
+$('printlearner').onchange=refreshPrintBtns;
+loadBase();
+</script></body></html>
+

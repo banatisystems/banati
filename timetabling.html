@@ -1,0 +1,607 @@
+﻿<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Banati - Timetabling</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box;font-family:Arial,sans-serif}body{margin:0;background:#f4f6fb;color:#17233b}
+header{background:#0f2a5c;color:#fff;padding:16px 20px;display:flex;justify-content:space-between}header a{color:#fff;text-decoration:none}
+main{max-width:1150px;margin:auto;padding:20px}.card{background:#fff;border-radius:16px;padding:20px;box-shadow:0 2px 10px rgba(0,0,0,.06);margin-bottom:20px}
+label{display:block;margin:12px 0 5px;font-weight:bold;font-size:14px}input,select{width:100%;padding:11px;border:1px solid #d0d7e6;border-radius:8px}
+input[type=checkbox]{width:auto}input:disabled,select:disabled{background:#eef2f8;font-weight:bold}#level{max-width:300px}
+.tabs{display:flex;gap:10px;margin-bottom:15px}.tabs button{flex:1;font-weight:bold;padding:13px;border:0;border-radius:8px;cursor:pointer;background:#e8edf7}.tabs .on{background:#0f2a5c;color:#fff}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:25px}.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:25px}@media(max-width:800px){.grid,.grid3{grid-template-columns:1fr}}
+.buttons{margin:15px 0;display:flex;gap:10px;flex-wrap:wrap}button{padding:12px 16px;border:0;border-radius:8px;cursor:pointer;background:#e8edf7}button:disabled{opacity:.45}
+.save{background:#159947;color:#fff}.primary{background:#0f2a5c;color:#fff}.exit{background:#d92d20;color:#fff}
+.printbtn{width:100%;margin-top:10px;font-weight:bold}.printbtn.green{background:#159947;color:#fff}
+.listbox{border:1px solid #d0d7e6;border-radius:8px;min-height:260px;overflow:auto}.listbox div{padding:10px;border-bottom:1px solid #eef1f6;cursor:pointer}.listbox div.sel{background:#dbe7ff;font-weight:bold}
+h2{color:#0f2a5c;margin:0 0 12px}.req{color:red}#genStatus{font-weight:bold;margin-top:10px}
+#printPreview{margin-top:20px;background:#fff;color:#17233b;font-family:Arial,sans-serif}
+#printPreview .topbar{background:#0f2a5c;color:#fff;padding:14px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+#printPreview .btnPrint{background:#159947;color:#fff;font-weight:bold}#printPreview .btnClose{background:#bcd3f7;color:#0f2a5c;font-weight:bold}
+#printPreview .titlebox{text-align:center;border-bottom:3px solid #0f2a5c;padding-bottom:8px;margin-bottom:10px}
+#printPreview .titlebox h2{margin:0;font-size:22px;color:#0f2a5c;letter-spacing:1px}
+#printPreview .titlebox h3{margin:3px 0;font-size:15px;color:#17233b}
+#printPreview .scope{font-size:12px;font-weight:bold}
+#printPreview .meta{font-size:11px;color:#444;margin-top:3px}
+#printPreview table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:11.5px}
+#printPreview th{background:#0f2a5c;color:#fff;padding:7px 6px;text-align:center;border:1px solid #0f2a5c;word-wrap:break-word}
+#printPreview td{padding:6px;border:1px solid #c9d2e3;word-wrap:break-word;overflow-wrap:anywhere;text-align:center;vertical-align:top;font-style:normal}
+#printPreview tbody tr:nth-child(even) td{background:#f4f6fb}
+#printPreview td.break{background:#ffe699!important;color:#17233b;font-weight:bold;font-style:normal;text-align:center;vertical-align:middle;width:34px}
+#printPreview .cls{page-break-inside:avoid;margin-bottom:15px}
+#printPreview .cls h3{font-size:15px;color:#0f2a5c;margin:10px 0 6px}
+@page{size:A4 landscape;margin:10mm 10mm 12mm 10mm;@bottom-center{content:"Page " counter(page) " of " counter(pages);font-family:Arial;font-size:9px;color:#555}}
+@media print{body *{visibility:hidden}#printPreview,#printPreview *{visibility:visible}#printPreview{position:absolute;left:0;top:0;width:100%}#printPreview .topbar{display:none}
+#printPreview th,#printPreview td.break,#printPreview tbody tr:nth-child(even) td{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style></head><body>
+<header><b>BANATI</b><a href="dashboard.html">&lt; Back to Dashboard</a></header>
+<main>
+<div class="card"><h2>Timetabling</h2><label>Section *</label><select id="level"><option value="">Select Section</option></select>
+<div id="msg" style="margin-top:10px">Checking login...</div></div>
+<div id="sectionForm" style="display:none">
+<div class="tabs"><button id="tabPeriods" class="on" onclick="showTab('periods')">UPDATE PERIODS</button>
+<button id="tabRules" onclick="showTab('rules')">UPDATE RULES</button>
+<button id="tabGenerate" onclick="showTab('generate')">GENERATE TIMETABLE</button></div>
+<div class="card" id="formPeriods"><h2>UPDATE PERIODS</h2><div class="grid"><div>
+<label>Section</label><input id="pSection" disabled>
+<label>Level <span class="req">*</span></label><select id="pLevel" disabled></select>
+<label>Periods</label><div id="periodList" class="listbox"></div></div><div>
+<label>Period Number</label><input id="periodNumber" type="number">
+<label>Period Label</label><input id="periodLabel">
+<label>Period Type</label><select id="periodType"></select>
+<label>Start Time</label><input id="startTime" type="time">
+<label>End Time</label><input id="endTime" type="time">
+<label><input id="isBreak" type="checkbox"> Is Break</label>
+<label><input id="isTeaching" type="checkbox"> Is Teaching Period</label>
+<label>Sort Order</label><input id="sortOrder" type="number">
+<label><input id="isActive" type="checkbox"> Is Active</label></div></div>
+<div class="buttons"><button class="exit" onclick="location.href='dashboard.html'">EXIT</button>
+<button class="save" id="btnSavePeriod" onclick="savePeriod()">SAVE</button>
+<button class="primary" id="btnUpdatePeriod" onclick="updatePeriod()">UPDATE</button>
+<button id="btnEditPeriod" onclick="editPeriod()">EDIT</button>
+<button class="exit" id="btnDeletePeriod" onclick="deletePeriod()">DELETE</button>
+<button id="btnNewPeriod" onclick="newPeriod()">NEW</button></div></div>
+<div class="card" id="formRules" style="display:none"><h2>UPDATE RULES</h2><div class="grid3"><div>
+<label>Section</label><input id="rSection" disabled>
+<label>Level <span class="req">*</span></label><select id="rLevel"></select>
+<label>Subject</label><input id="rSubject" disabled>
+<label>Department ID</label><input id="rDepartment" disabled>
+<label>Track ID</label><input id="rTrack" disabled>
+<label><input id="rIsDeleted" type="checkbox" disabled> IsDeleted</label>
+<label><input id="rIsCompulsory" type="checkbox" disabled> IsCompulsory</label></div><div>
+<label>Subject Name</label><input id="rSubjectName" disabled>
+<label>No. of Lessons</label><input id="rLessons" type="number">
+<label>Max No Per Day</label><input id="rMaxPerDay" type="number">
+<label><input id="rNoSame" type="checkbox"> No Same Period</label>
+<label>Preferred Period</label><select id="rPreferred"></select>
+<div id="seniorRuleFields" style="display:none">
+<label>Rule Type</label><input id="rRuleType" disabled>
+<label>Elective Slot</label><input id="rSlot" disabled>
+<label><input id="rNotFirst" type="checkbox"> Not First Period</label>
+<label><input id="rNotLast" type="checkbox"> Not Last Period</label>
+<label><input id="rIsFixedTime" type="checkbox"> Fixed Time</label>
+<label>Fixed Day</label>
+<select id="rFixedDay">
+<option value="">Select Day</option>
+<option value="1">MONDAY</option><option value="2">TUESDAY</option>
+<option value="3">WEDNESDAY</option><option value="4">THURSDAY</option>
+<option value="5">FRIDAY</option>
+</select>
+<label>Fixed Period</label><select id="rFixedPeriod"></select>
+</div>
+<button style="margin-top:15px" onclick="newSubject()">NEW SUBJECT</button></div><div>
+<label>Double</label><input id="rDouble" type="number">
+<label><input id="rBeforeBreak" type="checkbox"> Before Break</label>
+<label><input id="rNotAfternoon" type="checkbox"> Not In Afternoon</label>
+<label><input id="rIsActive" type="checkbox"> Is Active</label>
+<label>Subjects</label><div id="subjectList" class="listbox"></div></div></div>
+<div class="buttons"><button class="save" id="btnSaveRule" onclick="saveRule()">SAVE</button>
+<button class="exit" onclick="location.href='dashboard.html'">EXIT</button></div><div id="ruleMsg"></div></div>
+<div class="card" id="formGenerate" style="display:none"><h2>GENERATE TIMETABLE</h2><div class="grid"><div>
+<label>Year <span class="req">*</span></label><select id="gYear"></select>
+<label>Term <span class="req">*</span></label><select id="gTerm"></select>
+<label>Level</label><input id="gLevel" disabled>
+<div class="buttons"><button onclick="checkClashes()">Check Clashes</button>
+<button class="primary" id="btnGenerate" onclick="generatePrimary()">Generate New Timetable</button></div>
+<div style="margin-top:10px;padding:10px;background:#fff3cd;border:1px solid #ffe08a;border-radius:8px;font-weight:bold">
+Note: Generate at least 20 times before changing rules. A timetable may fail once due to random placement, then succeed on another generation.
+</div>
+<div id="genStatus"></div></div><div><h3>Reports</h3>
+<button class="printbtn" id="btnPrintMaster" onclick="printReport('master')">Print Master Timetable</button>
+<label>Grade</label><select id="repGrade"></select>
+<button class="printbtn" id="btnPrintGrade" onclick="printReport('grade')">Print Grade Timetable</button>
+<label>Stream</label><select id="repStream"></select>
+<button class="printbtn" id="btnPrintStream" onclick="printReport('stream')">Print Stream Timetable</button>
+<label>Teacher</label><select id="repTeacher"></select>
+<button class="printbtn" id="btnPrintTeacher" onclick="printReport('teacher')">Print Teacher Timetable</button>
+</div></div><div id="printPreview" style="display:none"></div>
+<div class="buttons"><button class="exit" onclick="location.href='dashboard.html'">EXIT</button></div>
+</div></div></main>
+<script>
+const SUPABASE_URL="https://qtzmstwfvmglttnlxolu.supabase.co";
+const SUPABASE_ANON_KEY="sb_publishable_0tyt37Aj_woa9DlFNkB6YA_-l74ZuJI";
+const db=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+const $=id=>document.getElementById(id);
+const sectionNames={1:'Primary',2:'Junior',3:'Senior'};
+const dosRoles=['Director of Studies','Deputy Director of Studies'];
+const viewRoles=['Super Admin','Head of Institution','Chief Principal','Principal','Senior Headteacher','Headteacher','Deputy Principal Academics','Deputy Principal Administration','Deputy Headteacher','Senior Master','Senior Mistress','Senior Teacher'];
+let currentUser=null,myClasses=Array();
+try{currentUser=JSON.parse(localStorage.getItem('banatiUser')||'null')}catch(e){}
+function mySchoolId(){return currentUser.schoolid}
+function mySection(){return +currentUser.section}
+function isDOS(){return dosRoles.includes(currentUser.role)}
+function canViewSection(){return isDOS()||viewRoles.includes(currentUser.role)}
+function ownClass(streamid){return myClasses.some(c=>c.streamid==streamid)}
+async function loadAccess(){
+ if(!currentUser||!currentUser.schoolid||!currentUser.section){location.href='login.html';return false}
+ if(currentUser.teacherid){
+  let r=await db.from('classteachers').select('gradeid,streamid,academicyearid,termid')
+   .eq('schoolid',mySchoolId()).eq('section',mySection())
+   .eq('teacherid',currentUser.teacherid).eq('isactive',true).eq('isdeleted',false);
+  myClasses=r.data||Array();
+ }
+ return true;
+}
+function applyAccess(){
+ $('level').disabled=true;
+ $('tabPeriods').disabled=!isDOS();
+ $('tabRules').disabled=!isDOS();
+ $('btnGenerate').disabled=!isDOS();
+ let mode=isDOS()?'DOS: periods, rules, generate, print'
+  :canViewSection()?'View/print section timetable'
+  :myClasses.length?'Class Teacher: own class and own timetable'
+  :'Own teacher timetable only';
+ $('msg').textContent=(currentUser.name||'')+' - '+(currentUser.role||'')+' - '+sectionNames[mySection()]+' Section - '+mode;
+ if(!isDOS())showTab('generate');}
+let levels=[],currentSectionOrder='',currentSectionName='',periods=[],m_PeriodID=0;
+let subjectLessons=[],subjectsById={},m_SubjectLessonID=0,m_SubjectID=0;
+let gYears=[],gTerms=[],gGrades=[],gStreams=[],gTeachers=[];
+function field(o,names){for(let n of names){if(o[n]!==undefined&&o[n]!==null&&o[n]!=='')return o[n]}let k=Object.keys(o);for(let n of names){let key=k.find(x=>x.toLowerCase()===n.toLowerCase());if(key&&o[key]!==null&&o[key]!=='')return o[key]}return ''}
+function sectionOf(x){let s=field(x,['section']);if(s)return s;let n=String(field(x,['levelname'])).toUpperCase();return n.includes('PRIMARY')?'Primary':n.includes('JUNIOR')?'Junior School':n.includes('SENIOR')?'Senior School':''}
+function sectionOrderOf(x){let o=+field(x,['sectionorder']);if(o)return o;let s=sectionOf(x).toUpperCase();return s.includes('PRIMARY')?1:s.includes('JUNIOR')?2:s.includes('SENIOR')?3:99}
+function sectionLevelIds(){return levels.filter(l=>l.sectionorder==currentSectionOrder).map(l=>+l.levelid)}
+function rulesTable(){return currentSectionOrder==3?'seniorrules':currentSectionOrder==2?'subjectlessonsjunior':'subjectlessons'}
+function ruleId(x){return x.seniorruleid||x.subjectlessonid}
+function teacherInSection(t){if(!t)return false;let ids=sectionLevelIds();if(ids.includes(+t.levelid)||ids.includes(+t.levelid2))return true;let n=String(t.levelnames||'').toUpperCase();return (currentSectionOrder==1&&n.includes('PRIMARY'))||(currentSectionOrder==2&&n.includes('JUNIOR'))||(currentSectionOrder==3&&n.includes('SENIOR'))}
+async function loadLevels(){
+ if(!await loadAccess())return;
+ $('periodType').innerHTML='<option value=""></option>'+['Lesson','Break','Lunch','Games','Assembly','Library','Tea Break'].map(x=>`<option>${x}</option>`).join('');
+ let l=await db.from('levels').select('*');if(l.error){$('msg').textContent='Levels error: '+l.error.message;return}
+ levels=(l.data||[]).filter(x=>field(x,['isdeleted'])!==true).map(x=>({...x,levelid:field(x,['levelid','id']),levelname:field(x,['levelname']),section:sectionOf(x),sectionorder:sectionOrderOf(x)})).filter(x=>x.section).sort((a,b)=>a.sectionorder-b.sectionorder||a.levelid-b.levelid);
+ let seen={},sections=[];levels.forEach(x=>{if(!seen[x.sectionorder]){seen[x.sectionorder]=true;sections.push({order:x.sectionorder,name:x.section})}});
+ $('level').innerHTML=sections.filter(s=>s.order==mySection()).map(s=>`<option value="${s.order}">${s.name}</option>`).join('');
+ $('level').value=mySection();lockAll();lockRule();$('level').onchange();applyAccess();}
+function showTab(t){
+ if((t==='periods'||t==='rules')&&!isDOS())t='generate';
+ ['periods','rules','generate'].forEach(x=>{let cap=x[0].toUpperCase()+x.slice(1);$('form'+cap).style.display=x===t?'block':'none';$('tab'+cap).className=x===t?'on':''});
+ if(t==='generate')loadGenerate()}
+$('level').onchange=()=>{currentSectionOrder=$('level').value;
+ if(!currentSectionOrder){$('sectionForm').style.display='none';return}
+ let sec=levels.filter(x=>x.sectionorder==currentSectionOrder);currentSectionName=sec.length?sec[0].section:'';
+ let opts='<option value="">Select Level</option>'+sec.map(x=>`<option value="${x.levelid}">${x.levelname}</option>`).join('');
+ $('pSection').value=currentSectionName;$('rSection').value=currentSectionName;
+ $('pLevel').innerHTML=opts;$('pLevel').value='';$('pLevel').disabled=false;$('rLevel').innerHTML=opts;$('rLevel').value='';
+ $('seniorRuleFields').style.display=currentSectionOrder==3?'block':'none';
+ $('periodList').innerHTML='Select '+currentSectionName+' Level to load its periods.';$('subjectList').innerHTML='';
+ $('sectionForm').style.display='block';showTab(isDOS()?'periods':'generate');lockAll();lockRule()};
+$('pLevel').onchange=async()=>{$('rLevel').value=$('pLevel').value;if(!$('pLevel').value)return;await refreshList();await loadRules();lockAll()};
+$('rLevel').onchange=async()=>{$('pLevel').value=$('rLevel').value;if(!$('rLevel').value)return;await refreshList();await loadRules()};
+async function refreshList(){
+ let r=await db.from('periods').select('*').eq('isdeleted',false).eq('levelid',$('pLevel').value).order('sortorder').order('periodnumber');
+ if(r.error){$('periodList').innerHTML='Periods error: '+r.error.message;periods=[];return}
+ periods=(r.data||[]).filter(p=>(!p.schoolid||p.schoolid==mySchoolId())&&(!p.section||p.section==mySection()));
+ $('periodList').innerHTML=periods.length?periods.map(p=>`<div id="per${p.periodid}" onclick="selectPeriod(${p.periodid})">${p.periodnumber??0} - ${p.periodlabel||''} (${fmtTime(p.starttime)}-${fmtTime(p.endtime)})</div>`).join(''):'No periods for this Level. Click NEW to add.';
+ $('rPreferred').innerHTML='<option value="">None</option>'+periods.filter(p=>p.isteachingperiod).map(p=>`<option value="${p.periodnumber}">Lesson ${p.periodnumber}</option>`).join('');
+ $('rFixedPeriod').innerHTML='<option value="">Select Period</option>'+periods.filter(p=>p.isteachingperiod)
+  .map(p=>`<option value="${p.sortorder}">${p.periodlabel} (${fmtTime(p.starttime)}-${fmtTime(p.endtime)})</option>`).join('');}
+function fmtTime(t){return t?String(t).slice(0,5):''}
+function selectPeriod(id){let p=periods.find(x=>x.periodid==id);if(!p)return;m_PeriodID=+p.periodid;
+ $('periodNumber').value=p.periodnumber??0;$('periodLabel').value=p.periodlabel||'';$('periodType').value=p.periodtype||'Lesson';
+ $('startTime').value=fmtTime(p.starttime)||'08:00';$('endTime').value=fmtTime(p.endtime)||'08:40';
+ $('isBreak').checked=!!p.isbreak;$('isTeaching').checked=p.isteachingperiod!==false;
+ $('sortOrder').value=p.sortorder??0;$('isActive').checked=p.isactive!==false;
+ document.querySelectorAll('#periodList div').forEach(d=>d.classList.remove('sel'));$('per'+id).classList.add('sel');setDetailState(false);
+ $('btnSavePeriod').disabled=true;$('btnUpdatePeriod').disabled=true;$('btnEditPeriod').disabled=!isDOS();$('btnDeletePeriod').disabled=!isDOS();$('btnNewPeriod').disabled=!isDOS()}
+function editPeriod(){if(!isDOS()){alert('Only DOS can edit periods.');return}if(!m_PeriodID){alert('Click a Period first.');return}setDetailState(true);$('btnUpdatePeriod').disabled=false;$('btnEditPeriod').disabled=true}
+function periodData(){return{schoolid:mySchoolId(),section:mySection(),levelid:+$('pLevel').value,periodnumber:$('periodNumber').value===''?1:+$('periodNumber').value,periodtype:$('periodType').value||'Lesson',periodlabel:$('periodLabel').value.trim(),starttime:$('startTime').value||null,endtime:$('endTime').value||null,isbreak:$('isBreak').checked,isteachingperiod:$('isTeaching').checked,sortorder:$('sortOrder').value===''?1:+$('sortOrder').value,isactive:$('isActive').checked}}
+async function updatePeriod(){
+ if(!isDOS()){alert('Only DOS can update periods.');return}
+ if(!m_PeriodID){alert('Select Period, then EDIT.');return}let d=periodData();delete d.levelid;
+ let r=await db.from('periods').update(d).eq('periodid',m_PeriodID);if(r.error){alert('Update Error: '+r.error.message);return}
+ alert('Period updated!');await refreshList();lockAll()}
+function newPeriod(){
+ if(!isDOS()){alert('Only DOS can add periods.');return}
+ if(!$('pLevel').value){alert('Select Level first');return}clearForm();setDetailState(true);
+ $('btnSavePeriod').disabled=false;$('btnUpdatePeriod').disabled=true;$('btnEditPeriod').disabled=true;$('btnDeletePeriod').disabled=true}
+async function savePeriod(){
+ if(!isDOS()){alert('Only DOS can save periods.');return}
+ if(m_PeriodID){alert('Existing period. Click EDIT then UPDATE.');return}
+ if(!$('periodLabel').value.trim()){alert('Enter Period Label');return}
+ let r=await db.from('periods').insert({...periodData(),isdeleted:false});if(r.error){alert('Save Error: '+r.error.message);return}
+ alert('New period saved!');await refreshList();lockAll()}
+async function deletePeriod(){
+ if(!isDOS()){alert('Only DOS can delete periods.');return}
+ if(!m_PeriodID||!confirm('Delete this period?'))return;
+ let r=await db.from('periods').update({isdeleted:true,isactive:false}).eq('periodid',m_PeriodID);
+ if(r.error){alert(r.error.message);return}await refreshList();lockAll();alert('Deleted')}
+function clearForm(){m_PeriodID=0;['periodNumber','periodLabel','periodType','startTime','endTime','sortOrder'].forEach(id=>$(id).value='');
+ $('isBreak').checked=false;$('isTeaching').checked=false;$('isActive').checked=false;
+ document.querySelectorAll('#periodList div').forEach(d=>d.classList.remove('sel'))}
+function setDetailState(on){['periodNumber','periodLabel','periodType','startTime','endTime','isBreak','isTeaching','sortOrder','isActive'].forEach(id=>$(id).disabled=!on)}
+function lockAll(){clearForm();setDetailState(false);$('btnSavePeriod').disabled=true;$('btnUpdatePeriod').disabled=true;
+ $('btnEditPeriod').disabled=true;$('btnDeletePeriod').disabled=true;$('btnNewPeriod').disabled=!isDOS()||!$('pLevel').value}
+async function loadRules(){let levelId=$('rLevel').value;if(!levelId)return;
+ $('subjectList').innerHTML='Loading from '+rulesTable()+'...';
+ let q=db.from(rulesTable()).select('*').eq('levelid',levelId);
+ if(currentSectionOrder==3)q=q.eq('academicyearid',8).eq('termid',7);
+ let r=await q;if(r.error){$('subjectList').innerHTML=rulesTable()+' error: '+r.error.message;subjectLessons=[];return}
+ subjectLessons=(r.data||[]).filter(x=>(!x.schoolid||x.schoolid==mySchoolId())&&(!x.section||x.section==mySection()));subjectsById={};
+ let ids=[...new Set(subjectLessons.map(x=>x.subjectid).filter(Boolean))];
+ if(ids.length){let s=await db.from('subjects').select('*').in('subjectid',ids);
+  if(s.error)$('ruleMsg').textContent='subjects error: '+s.error.message;(s.data||[]).forEach(x=>subjectsById[x.subjectid]=x)}
+ subjectLessons.sort((a,b)=>String(a.slotid?('Elective '+a.slotid):field(subjectsById[a.subjectid]||{},['subjectname'])).localeCompare(String(b.slotid?('Elective '+b.slotid):field(subjectsById[b.subjectid]||{},['subjectname']))));
+ $('subjectList').innerHTML=subjectLessons.length?subjectLessons.map(x=>{
+  let name=x.slotid?('Elective '+x.slotid):(field(subjectsById[x.subjectid]||{},['subjectname'])||('Subject ID '+x.subjectid));
+  return `<div id="sub${ruleId(x)}" onclick="selectRule(${ruleId(x)})">${name}${x.ruletype?' - '+x.ruletype:''} (${x.lessonsperweek??0} lessons)</div>`}).join('')
+  :'No rows in '+rulesTable()+' for this Level.';lockRule()}
+function selectRule(id){let x=subjectLessons.find(v=>ruleId(v)==id);if(!x)return;
+ let s=subjectsById[x.subjectid]||{};m_SubjectLessonID=+ruleId(x);m_SubjectID=+x.subjectid||0;
+ $('rSubject').value=x.slotid?('Elective '+x.slotid):(field(s,['subjectname'])||x.subjectid);
+ $('rDepartment').value=field(s,['departmentid']);$('rTrack').value=field(s,['trackid','pathwayid']);
+ $('rIsDeleted').checked=!!field(s,['isdeleted']);$('rIsCompulsory').checked=!!field(s,['iscompulsory']);
+ $('rSubjectName').value=$('rSubject').value;$('rLessons').value=x.lessonsperweek??0;$('rMaxPerDay').value=x.maxperday??1;
+ $('rNoSame').checked=!!x.nosameperiodtwice;$('rPreferred').value=x.preferredperiod??'';
+ $('rDouble').value=x.doublecount??0;$('rBeforeBreak').checked=!!x.mustbebeforebreak;
+ $('rNotAfternoon').checked=!!x.notinafternoon;$('rIsActive').checked=x.isactive!==false;
+ $('rRuleType').value=x.ruletype||'';
+ $('rSlot').value=x.slotid?('Elective '+x.slotid):'';
+ $('rNotFirst').checked=!!x.notfirstperiod;
+ $('rNotLast').checked=!!x.notlastperiod;
+ $('rIsFixedTime').checked=!!x.isfixedtime;
+ $('rFixedDay').value=x.fixedday??'';
+ $('rFixedPeriod').value=x.fixedperiodsort??'';
+ document.querySelectorAll('#subjectList div').forEach(d=>d.classList.remove('sel'));$('sub'+id).classList.add('sel');
+ setRuleState(isDOS());$('btnSaveRule').disabled=!isDOS()}
+async function saveRule(){
+ if(!isDOS()){alert('Only DOS can save rules.');return}
+ if(!m_SubjectLessonID){alert('Click a Subject first.');return}
+ let d={schoolid:mySchoolId(),section:mySection(),lessonsperweek:+$('rLessons').value||0,maxperday:+$('rMaxPerDay').value||1,nosameperiodtwice:$('rNoSame').checked,
+ preferredperiod:$('rPreferred').value===''?null:+$('rPreferred').value,doublecount:+$('rDouble').value||0,
+ mustbebeforebreak:$('rBeforeBreak').checked,notinafternoon:$('rNotAfternoon').checked,isactive:$('rIsActive').checked};
+ if(currentSectionOrder==3){
+  delete d.nosameperiodtwice;delete d.preferredperiod;delete d.doublecount;delete d.mustbebeforebreak;
+  d.notfirstperiod=$('rNotFirst').checked;
+  d.notlastperiod=$('rNotLast').checked;
+  d.isfixedtime=$('rIsFixedTime').checked;
+  d.fixedday=$('rFixedDay').value===''?null:+$('rFixedDay').value;
+  d.fixedperiodsort=$('rFixedPeriod').value===''?null:+$('rFixedPeriod').value;
+  if(d.isfixedtime&&(!d.fixedday||!d.fixedperiodsort)){alert('Select Fixed Day and Fixed Period.');return}
+ }
+ let r=await db.from(rulesTable()).update(d).eq(currentSectionOrder==3?'seniorruleid':'subjectlessonid',m_SubjectLessonID);
+ if(r.error){alert('Save Error: '+r.error.message);return}alert('Rules saved!');await loadRules()}
+function newSubject(){alert('NEW SUBJECT popup next. First confirm subjects columns.')}
+function setRuleState(on){['rLessons','rMaxPerDay','rNoSame','rPreferred','rDouble','rBeforeBreak','rNotAfternoon','rIsActive','rNotFirst','rNotLast','rIsFixedTime','rFixedDay','rFixedPeriod'].forEach(id=>$(id).disabled=!on)}
+function lockRule(){m_SubjectLessonID=0;m_SubjectID=0;
+ ['rSubject','rDepartment','rTrack','rSubjectName','rLessons','rMaxPerDay','rPreferred','rDouble','rRuleType','rSlot','rFixedDay','rFixedPeriod'].forEach(id=>$(id).value='');
+ ['rIsDeleted','rIsCompulsory','rNoSame','rBeforeBreak','rNotAfternoon','rIsActive','rNotFirst','rNotLast','rIsFixedTime'].forEach(id=>$(id).checked=false);
+ setRuleState(false);$('btnSaveRule').disabled=true}
+function markGreen(type){if(type==='teacher'){['btnPrintMaster','btnPrintGrade','btnPrintStream','btnPrintTeacher'].forEach(id=>$(id).classList.add('green'));return}
+ let map={master:'btnPrintMaster',grade:'btnPrintGrade',stream:'btnPrintStream'};if(map[type])$(map[type]).classList.add('green')}
+async function loadGenerate(){
+ let [y,t,g,s,te]=await Promise.all([db.from('academicyears').select('*').order('academicyearid'),
+ db.from('terms').select('*').order('termnumber'),db.from('grades').select('*').eq('isdeleted',false),
+ db.from('streams').select('*').eq('isdeleted',false),db.from('teachers').select('*').eq('isdeleted',false)]);
+ if(y.error){$('genStatus').textContent='Year error: '+y.error.message;return}
+ gYears=y.data||[];gTerms=t.data||[];
+ gGrades=(g.data||[]).filter(x=>sectionLevelIds().includes(+x.levelid));
+ let gradeIds=new Set(gGrades.map(x=>x.gradeid));
+ gStreams=(s.data||[]).filter(x=>gradeIds.has(x.gradeid)&&(!x.schoolid||x.schoolid==mySchoolId()));
+ gTeachers=(te.data||[]).filter(x=>!x.schoolid||x.schoolid==mySchoolId());
+ $('gYear').innerHTML='<option value="">Select Year</option>'+gYears.map(x=>`<option value="${x.academicyearid}">${x.yearname}</option>`).join('');
+ if(gYears.find(x=>x.academicyearid==8))$('gYear').value=8;
+ fillTerms();$('gLevel').value=currentSectionName;
+ ['btnPrintMaster','btnPrintGrade','btnPrintStream','btnPrintTeacher'].forEach(id=>$(id).classList.remove('green'));
+ $('printPreview').style.display='none';
+ let secGrades=canViewSection()?gGrades:gGrades.filter(x=>myClasses.some(c=>c.gradeid==x.gradeid));
+ $('repGrade').innerHTML='<option value="">Select Grade</option>'+secGrades.map(x=>`<option value="${x.gradeid}">${x.gradename}</option>`).join('');
+ $('repStream').innerHTML='<option value="">Select Stream</option>';
+ let secTeachers=canViewSection()?gTeachers.filter(teacherInSection):gTeachers.filter(x=>x.teacherid==currentUser.teacherid);
+ $('repTeacher').innerHTML='<option value="">Select Teacher</option>'+secTeachers.map(x=>`<option value="${x.teacherid}">${x.teachername}</option>`).join('');
+ if(!canViewSection()&&currentUser.teacherid)$('repTeacher').value=currentUser.teacherid;
+ $('repTeacher').disabled=!canViewSection();
+ $('btnPrintMaster').disabled=!canViewSection();
+ $('btnPrintGrade').disabled=!canViewSection();
+ $('btnPrintStream').disabled=!canViewSection()&&!myClasses.length;
+ $('btnGenerate').disabled=!isDOS();
+ $('genStatus').textContent=''}
+function fillTerms(){let y=+$('gYear').value;
+ $('gTerm').innerHTML='<option value="">Select Term</option>'+gTerms.filter(x=>x.academicyearid==y).map(x=>`<option value="${x.termid}">${x.termname}</option>`).join('');
+ if(gTerms.find(x=>x.termid==7&&x.academicyearid==y))$('gTerm').value=7}
+function fillRepStreams(){let gid=+$('repGrade').value;
+ $('repStream').innerHTML='<option value="">Select Stream</option>'+gStreams.filter(x=>x.gradeid==gid&&(canViewSection()||ownClass(x.streamid))).map(x=>`<option value="${x.streamid}">${x.streamname||x.streamcode}</option>`).join('')}
+document.addEventListener('change',e=>{if(e.target.id==='gYear')fillTerms();
+ if(e.target.id==='repGrade'&&e.target.value){fillRepStreams();markGreen('grade')}
+ if(e.target.id==='repStream'&&e.target.value)markGreen('stream');
+ if(e.target.id==='repTeacher'&&e.target.value)markGreen('teacher')});
+function mins(t){let p=String(t).slice(0,5).split(':');return +p[0]*60+ +p[1]}
+function overlap(a,b){return mins(a.starttime)<mins(b.endtime)&&mins(b.starttime)<mins(a.endtime)}
+async function generatePrimary(){
+ if(!isDOS()){alert('Only DOS can generate timetable.');return}
+ if(+currentSectionOrder!==mySection()){alert('Section is locked to your login section.');return}
+ let genLevels=currentSectionOrder==3?[4]:currentSectionOrder==2?[3]:[1,2];
+ let yearId=+$('gYear').value,termId=+$('gTerm').value;
+ if(!yearId||!termId){alert('Select Year and Term.');return}
+ if(!confirm('Generate new '+currentSectionName+' timetable?\n\nNote: Generate at least 20 times before changing rules.'))return;
+ $('genStatus').textContent='Generating please wait...';
+ let [assign,allPeriods,rules,subjects,offerings]=await Promise.all([
+  db.from('subjectteachers').select('*').eq('academicyearid',yearId).eq('termid',termId).eq('isactive',true).eq('isdeleted',false),
+  db.from('periods').select('*').in('levelid',genLevels).eq('isdeleted',false).order('sortorder'),
+  currentSectionOrder==3?db.from('seniorrules').select('*').eq('levelid',4).eq('academicyearid',yearId).eq('termid',termId).eq('isactive',true)
+   :db.from(rulesTable()).select('*').in('levelid',genLevels).eq('isactive',true),
+  db.from('subjects').select('*'),db.from('subjectofferings').select('*').eq('isdeleted',false)]);
+ if(assign.error){$('genStatus').textContent='';alert('subjectteachers: '+assign.error.message);return}
+ if(allPeriods.error){$('genStatus').textContent='';alert('periods: '+allPeriods.error.message);return}
+ if(rules.error){$('genStatus').textContent='';alert(rulesTable()+': '+rules.error.message);return}
+ if(offerings.error&&currentSectionOrder==3){$('genStatus').textContent='';alert('subjectofferings: '+offerings.error.message);return}
+ let schoolTeacherIds=new Set(gTeachers.map(t=>t.teacherid));
+ assign.data=(assign.data||[]).filter(a=>schoolTeacherIds.has(a.teacherid));
+ allPeriods.data=(allPeriods.data||[]).filter(p=>(!p.schoolid||p.schoolid==mySchoolId())&&(!p.section||p.section==mySection()));
+ rules.data=(rules.data||[]).filter(r=>(!r.schoolid||r.schoolid==mySchoolId())&&(!r.section||r.section==mySection()));
+ let gradeById={},teacherById={},subjectById={},ruleByKey={};
+ gGrades.forEach(x=>gradeById[x.gradeid]=x);gTeachers.forEach(x=>teacherById[x.teacherid]=x);
+ (subjects.data||[]).forEach(x=>subjectById[x.subjectid]=x);
+ (rules.data||[]).forEach(r=>{let k=r.levelid+'_'+r.subjectid;
+  if(!ruleByKey[k]||(+r.lessonsperweek||0)>(+ruleByKey[k].lessonsperweek||0))ruleByKey[k]=r});
+ let periodsByLevel={};genLevels.forEach(x=>periodsByLevel[x]=[]);
+ (allPeriods.data||[]).forEach(p=>{if(periodsByLevel[p.levelid])periodsByLevel[p.levelid].push(p)});
+ let days=[1,2,3,4,5],dayNames={1:'MON',2:'TUE',3:'WED',4:'THU',5:'FRI'};
+ let shuffle=a=>a.sort(()=>Math.random()-0.5);
+ let jobs=[],seniorStreams=[],activityRules=[],electiveRules=[];
+ if(currentSectionOrder==3){
+  let allocs=(assign.data||[]).filter(a=>{let g=gradeById[a.gradeid];
+   return g&&+g.levelid==4&&a.academicyearid==yearId&&a.termid==termId});
+  seniorStreams=gStreams.filter(st=>{let g=gradeById[st.gradeid];return g&&+g.levelid==4&&st.isdeleted!==true});
+  if(!seniorStreams.length){$('genStatus').textContent='';alert('No Senior streams found.');return}
+  if(!(rules.data||[]).length){$('genStatus').textContent='';alert('No Senior rules for Year '+yearId+' Term '+termId);return}
+  activityRules=(rules.data||[]).filter(r=>r.ruletype=='Activity'&&r.subjectid);
+  electiveRules=(rules.data||[]).filter(r=>r.slotid);
+  seniorStreams.forEach(stream=>{
+   activityRules.forEach(rule=>jobs.push({kind:'activity',
+    a:{gradeid:stream.gradeid,streamid:stream.streamid,subjectid:rule.subjectid,teacherid:null},
+    levelid:4,rule,lessons:+rule.lessonsperweek||1,doubles:0}));
+   electiveRules.forEach(rule=>{
+    let expand=allocs.filter(a=>a.gradeid==stream.gradeid&&a.streamid==stream.streamid)
+     .filter(a=>(offerings.data||[]).some(o=>o.subjectid==a.subjectid&&o.slotid==rule.slotid&&!o.isdeleted))
+     .map(a=>({subjectid:a.subjectid,teacherid:a.teacherid}));
+    expand=[...new Map(expand.map(e=>[e.subjectid,e])).values()];
+    if(expand.length)jobs.push({kind:'elective',
+     a:{gradeid:stream.gradeid,streamid:stream.streamid,subjectid:0,teacherid:null},
+     levelid:4,rule,lessons:+rule.lessonsperweek||5,doubles:0,slotid:rule.slotid,expand});
+   });
+   (rules.data||[]).filter(r=>r.subjectid&&r.ruletype!='Activity').forEach(rule=>{
+    let a=allocs.find(x=>x.gradeid==stream.gradeid&&x.streamid==stream.streamid&&x.subjectid==rule.subjectid);
+    if(a)jobs.push({kind:'compulsory',a,levelid:4,rule,lessons:+rule.lessonsperweek||0,doubles:0});
+   });
+  });
+ }else{
+  (assign.data||[]).forEach(a=>{let grade=gradeById[a.gradeid];
+   if(!grade||!genLevels.includes(+grade.levelid))return;
+   let rule=ruleByKey[grade.levelid+'_'+a.subjectid];if(!rule)return;
+   if(!teacherInSection(teacherById[a.teacherid]))return;
+   jobs.push({kind:'compulsory',a,levelid:+grade.levelid,rule,lessons:+rule.lessonsperweek||0,doubles:+rule.doublecount||0})});
+ }
+ if(!jobs.length){$('genStatus').textContent='';alert('No '+currentSectionName+' assignments/rules.');return}
+ let placed=null;
+ for(let attempt=0;attempt<500&&!placed;attempt++){
+  let rows=[],classBusy={},teacherBusy=[],perDay={},ok=true;
+  let teach4=(periodsByLevel[4]||[]).filter(p=>p.isteachingperiod);
+  let activityTimes=new Set();
+  if(currentSectionOrder==3){
+   for(let rule of activityRules){
+    if(!rule.isfixedtime||!rule.fixedday||!rule.fixedperiodsort){
+     $('genStatus').textContent='';
+     alert('Set Fixed Day and Fixed Period for Activity: '+(subjectById[rule.subjectid]?.subjectname||rule.subjectid));return}
+    let fixedP=teach4.find(x=>x.sortorder==rule.fixedperiodsort);
+    if(!fixedP){$('genStatus').textContent='';alert('Fixed Period not found for Activity: '+(subjectById[rule.subjectid]?.subjectname||rule.subjectid));return}
+    for(let gid of [...new Set(seniorStreams.map(s=>s.gradeid))]){
+     if(activityTimes.has(gid+'_'+rule.fixedday+'_'+fixedP.periodid)){ok=false;break}
+     activityTimes.add(gid+'_'+rule.fixedday+'_'+fixedP.periodid);
+     seniorStreams.filter(s=>s.gradeid==gid).forEach(stream=>{
+      classBusy[stream.gradeid+'_'+stream.streamid+'_'+rule.fixedday+'_'+fixedP.periodid]=true;
+      rows.push(makeRow(yearId,termId,4,stream.gradeid,stream.streamid,rule.fixedday,dayNames[rule.fixedday],fixedP,rule.subjectid,subjectById[rule.subjectid],null,null));
+     });
+    }
+    if(!ok)break;
+   }
+   if(!ok)continue;
+   let slotTimes={};
+   for(let gid of [...new Set(seniorStreams.map(s=>s.gradeid))]){
+    let used=new Set([...activityTimes].filter(k=>k.startsWith(gid+'_')).map(k=>k.substring(String(gid).length+1)));
+    for(let rule of electiveRules){
+     let times=[];
+     for(let day of days){
+      let options=shuffle(teach4.filter((p,idx)=>
+       !used.has(day+'_'+p.periodid)
+       &&!(rule.notfirstperiod&&idx===0)
+       &&!(rule.notlastperiod&&idx===teach4.length-1)
+       &&!(rule.notinafternoon&&mins(p.starttime)>=720)
+      ).slice());
+      if(!options.length){ok=false;break}
+      used.add(day+'_'+options[0].periodid);times.push({day,p:options[0]});
+     }
+     if(!ok)break;slotTimes[gid+'_'+rule.slotid]=times;
+    }
+    if(!ok)break;
+   }
+   if(!ok)continue;
+   for(let j of jobs.filter(x=>x.kind=='elective')){
+    for(let t of slotTimes[j.a.gradeid+'_'+j.slotid]){
+     classBusy[j.a.gradeid+'_'+j.a.streamid+'_'+t.day+'_'+t.p.periodid]=true;
+     j.expand.forEach(e=>{
+      if(e.teacherid)teacherBusy.push({teacherid:e.teacherid,day:t.day,starttime:t.p.starttime,endtime:t.p.endtime});
+      let row=makeRow(yearId,termId,4,j.a.gradeid,j.a.streamid,t.day,dayNames[t.day],t.p,e.subjectid,subjectById[e.subjectid],e.teacherid,teacherById[e.teacherid]);
+      row.subjectname='Elective '+j.slotid+': '+row.subjectname;rows.push(row);
+     });
+    }
+   }
+  }
+  let units=[];
+  jobs.filter(j=>j.kind=='compulsory').forEach(j=>{
+   for(let i=0;i<j.doubles;i++)units.push({j,size:2});
+   for(let i=0;i<j.lessons-j.doubles*2;i++)units.push({j,size:1});
+  });
+  units.sort((x,y)=>y.size-x.size||Math.random()-0.5);
+  for(let u of units){
+   let j=u.j,teach=periodsByLevel[j.levelid].filter(p=>p.isteachingperiod),options=[];
+   days.forEach(day=>{teach.forEach((p,idx)=>{
+    let ps=u.size===2?[p,teach[idx+1]]:[p];
+    if(u.size===2&&(!ps[1]||mins(ps[1].starttime)!==mins(p.endtime)))return;
+    if((j.rule.mustbebeforebreak||j.rule.notinafternoon)&&mins(p.starttime)>=720)return;
+    if(j.rule.notfirstperiod&&idx===0)return;
+    if(j.rule.notlastperiod&&idx===teach.length-1)return;
+    let dk=j.a.gradeid+'_'+j.a.streamid+'_'+j.a.subjectid+'_'+day;
+    if((perDay[dk]||0)+u.size>(+j.rule.maxperday||1))return;
+    if(u.size===2&&(perDay[dk]||0)>0)return;
+
+for(let pp of ps){
+     if(classBusy[j.a.gradeid+'_'+j.a.streamid+'_'+day+'_'+pp.periodid])return;
+     if(teacherBusy.find(x=>x.teacherid==j.a.teacherid&&x.day==day&&overlap(x,pp)))return;
+    }
+    options.push({day,ps,dk});
+   })});
+   if(!options.length){ok=false;break}
+   shuffle(options);let chosen=options[0];perDay[chosen.dk]=(perDay[chosen.dk]||0)+u.size;
+   chosen.ps.forEach(pp=>{
+    classBusy[j.a.gradeid+'_'+j.a.streamid+'_'+chosen.day+'_'+pp.periodid]=true;
+    teacherBusy.push({teacherid:j.a.teacherid,day:chosen.day,starttime:pp.starttime,endtime:pp.endtime});
+    rows.push(makeRow(yearId,termId,j.levelid,j.a.gradeid,j.a.streamid,chosen.day,dayNames[chosen.day],pp,j.a.subjectid,subjectById[j.a.subjectid],j.a.teacherid,teacherById[j.a.teacherid]));
+   });
+  }
+  if(ok)placed=rows;
+ }
+ if(!placed){$('genStatus').textContent='Could not place all lessons. Generate again. Try at least 20 times before changing rules.';alert('Could not place all lessons.\n\nGenerate again. Try at least 20 times before changing rules, allocations or fixed activity days.');return}
+ let classes=currentSectionOrder==3?seniorStreams.map(s=>({a:{gradeid:s.gradeid,streamid:s.streamid},levelid:4}))
+  :[...new Map(jobs.map(j=>[j.a.gradeid+'_'+j.a.streamid,j])).values()];
+ classes.forEach(j=>{days.forEach(day=>{
+  periodsByLevel[j.levelid].filter(p=>!p.isteachingperiod).forEach(p=>{
+   placed.push(makeRow(yearId,termId,j.levelid,j.a.gradeid,j.a.streamid,day,dayNames[day],p,null,null,null,null))})})});
+ let del=await db.from('timetablereport').delete()
+  .eq('schoolid',mySchoolId()).eq('section',mySection())
+  .eq('academicyearid',yearId).eq('termid',termId).in('levelid',genLevels);
+ if(del.error){$('genStatus').textContent='';alert('Delete old: '+del.error.message);return}
+ for(let i=0;i<placed.length;i+=200){
+  let ins=await db.from('timetablereport').insert(placed.slice(i,i+200));
+  if(ins.error){$('genStatus').textContent='';alert('Save: '+ins.error.message);return}}
+ $('genStatus').textContent='Timetable Generated Successfully';alert('Timetable Generated Successfully');
+}
+function makeRow(yearId,termId,levelid,gradeid,streamid,day,dayname,p,subjectid,subject,teacherid,teacher){
+ return{schoolid:mySchoolId(),section:mySection(),academicyearid:yearId,termid:termId,levelid,gradeid,streamid,dayofweek:day,dayname,
+ sortorder:p.sortorder,periodid:p.periodid,periodlabel:p.periodlabel,periodtype:p.periodtype,lessonno:p.periodnumber,
+ starttime:p.starttime,endtime:p.endtime,timelabel:fmtTime(p.starttime)+'-'+fmtTime(p.endtime),
+ durationmin:mins(p.endtime)-mins(p.starttime),durationlabel:(mins(p.endtime)-mins(p.starttime))+' min',
+ subjectid:subjectid||null,subjectname:subject?field(subject,['subjectname']):p.periodlabel,
+ teacherid:teacherid||null,teachername:teacher?teacher.teachername:null,
+ teacherinitials:teacher?teacher.teachername.split(' ').map(x=>x[0]).join(''):null,
+ isteachingperiod:!!p.isteachingperiod,isbreak:!!p.isbreak}}
+async function loadReport(){
+ let r=await db.from('timetablereport').select('*').eq('academicyearid',+$('gYear').value)
+ .eq('termid',+$('gTerm').value).in('levelid',sectionLevelIds())
+ .order('gradeid').order('streamid').order('dayofweek').order('sortorder');
+ if(r.error){alert(r.error.message);return Array()}
+ return (r.data||[]).filter(x=>(!x.schoolid||x.schoolid==mySchoolId())&&(!x.section||x.section==mySection()))}
+async function checkClashes(){
+ let rows=(await loadReport()).filter(x=>x.isteachingperiod),clashes=[];
+ for(let i=0;i<rows.length;i++)for(let j=i+1;j<rows.length;j++){
+  let a=rows[i],b=rows[j];if(a.dayofweek!==b.dayofweek||!overlap(a,b))continue;
+  if(a.teacherid&&a.teacherid===b.teacherid)clashes.push('Teacher clash: '+a.teachername+' '+a.dayname+' '+a.timelabel);
+  let sameSlot=a.subjectname&&b.subjectname&&a.subjectname.startsWith('Elective ')&&a.subjectname.split(':')[0]===b.subjectname.split(':')[0];
+  if(!sameSlot&&a.gradeid===b.gradeid&&a.streamid===b.streamid)
+   clashes.push('Class clash: Grade '+a.gradeid+' Stream '+a.streamid+' '+a.dayname+' '+a.timelabel);}
+ $('genStatus').textContent=clashes.length?clashes.join(' | '):'No clashes found.';
+ alert(clashes.length?clashes.slice(0,20).join('\n'):'No clashes found.')}
+async function printReport(type){
+ if(type==='master'&&!canViewSection()){alert('Only DOS and administrators can print Master.');return}
+ if(type==='grade'&&!canViewSection()){alert('Only DOS and administrators can print Grade.');return}
+ if(type==='stream'&&!canViewSection()&&!ownClass($('repStream').value)){alert('Class Teacher can print own class timetable only.');return}
+ if(type==='teacher'&&!canViewSection()&&$('repTeacher').value!=currentUser.teacherid){alert('Teacher can print own timetable only.');return}
+ markGreen(type);
+ if(type==='grade'&&!$('repGrade').value){alert('Select Grade first.');return}
+ if(type==='stream'&&!$('repStream').value){alert('Select Stream first.');return}
+ if(type==='teacher'&&!$('repTeacher').value){alert('Select Teacher first.');return}
+ if(!$('gYear').value||!$('gTerm').value){alert('Select Year and Term.');return}
+ let btn={master:'btnPrintMaster',grade:'btnPrintGrade',stream:'btnPrintStream',teacher:'btnPrintTeacher'}[type];
+ let oldText=$(btn).textContent;$(btn).textContent='EXPORTING, PLEASE WAIT...';$(btn).disabled=true;
+ $('genStatus').textContent='EXPORTING, PLEASE WAIT...';
+ try{
+  let rows=await loadReport();if(!rows.length){alert('No timetable. Generate first.');return}
+  let gradeById={},streamById={};
+  gGrades.forEach(x=>gradeById[x.gradeid]=x.gradename);
+  gStreams.forEach(x=>streamById[x.streamid]=x.streamname||x.streamcode);
+  let days=[1,2,3,4,5],dayNames={1:'MON',2:'TUE',3:'WED',4:'THU',5:'FRI'},title='',body='';
+  function gridTable(classRows){
+   let periods=[...new Map(classRows.map(r=>[r.sortorder,r])).values()].sort((a,b)=>a.sortorder-b.sortorder);
+   let h='<table><thead><tr><th>DAY \\ TIME</th>'+periods.map(p=>'<th>'+p.timelabel+'<br>'+p.periodlabel+'</th>').join('')+'</tr></thead><tbody>';
+   days.forEach((d,dayIndex)=>{h+='<tr><th>'+dayNames[d]+'</th>';
+    periods.forEach(p=>{
+     if(!p.isteachingperiod){
+      let word=(p.periodlabel||'BREAK').toUpperCase().replace(/[^A-Z]/g,'');
+      h+='<td class="break">'+(word[dayIndex]||'')+'</td>';
+      return;
+     }
+     let rs=classRows.filter(x=>x.dayofweek==d&&x.sortorder==p.sortorder);
+     let cell=rs.map(r=>(r.subjectname||r.periodlabel||'')+(r.teachername?'<br>'+r.teachername:'')).join('<hr>');
+     h+='<td>'+cell+'</td>'});
+    h+='</tr>'});
+   return h+'</tbody></table>'}
+  if(type==='teacher'){
+   let tid=+$('repTeacher').value,t=gTeachers.find(x=>x.teacherid==tid);
+   title='Teacher Timetable - '+(t?t.teachername:'');
+   let tRows=rows.filter(x=>x.teacherid==tid&&x.isteachingperiod);
+   if(!tRows.length){alert('No lessons for this teacher.');return}
+   let teacherLevelIds=[...new Set(tRows.map(x=>+x.levelid))];
+   let levelRows=rows.filter(x=>teacherLevelIds.includes(+x.levelid));
+   let periods=[...new Map(levelRows.map(r=>[r.levelid+'_'+r.sortorder+'_'+r.timelabel,r])).values()]
+    .sort((a,b)=>mins(a.starttime)-mins(b.starttime)||a.sortorder-b.sortorder);
+   body='<table><thead><tr><th>DAY \\ TIME</th>'+periods.map(p=>'<th>'+p.timelabel+'<br>'+p.periodlabel+'</th>').join('')+'</tr></thead><tbody>';
+   days.forEach((d,dayIndex)=>{body+='<tr><th>'+dayNames[d]+'</th>';
+    periods.forEach(p=>{
+     if(!p.isteachingperiod){
+      let word=(p.periodlabel||'BREAK').toUpperCase().replace(/[^A-Z]/g,'');
+      body+='<td class="break">'+(word[dayIndex]||'')+'</td>';return;
+     }
+     let rs=tRows.filter(x=>x.dayofweek==d&&x.levelid==p.levelid&&x.sortorder==p.sortorder&&x.timelabel==p.timelabel);
+     body+='<td>'+rs.map(r=>(gradeById[r.gradeid]||'')+' '+(streamById[r.streamid]||'')+'<br>'+(r.subjectname||'')).join('<hr>')+'</td>'});
+    body+='</tr>'});
+   body+='</tbody></table>';
+  }else{
+   if(type==='grade')rows=rows.filter(x=>x.gradeid==+$('repGrade').value);
+   if(type==='stream')rows=rows.filter(x=>x.streamid==+$('repStream').value);
+   if(!rows.length){alert('No timetable for selection.');return}
+   title=type==='master'?currentSectionName+' Master Timetable'
+    :type==='grade'?'Grade Timetable - '+(gradeById[$('repGrade').value]||'')
+    :'Stream Timetable - '+(streamById[$('repStream').value]||'');
+   let classes=[...new Map(rows.map(r=>[r.gradeid+'_'+r.streamid,r])).values()]
+    .sort((a,b)=>a.gradeid-b.gradeid||a.streamid-b.streamid);
+   classes.forEach(c=>{
+    body+='<div class="cls"><h3>'+(gradeById[c.gradeid]||c.gradeid)+' '+(streamById[c.streamid]||c.streamid)+'</h3>';
+    body+=gridTable(rows.filter(x=>x.gradeid==c.gradeid&&x.streamid==c.streamid))+'</div>'});
+  }
+  $('printPreview').innerHTML='<div class="topbar"><b>'+title.toUpperCase()+'</b><div>'+
+   '<button class="btnPrint" onclick="window.print()">PRINT / SAVE PDF</button> '+
+   '<button class="btnClose" onclick="document.getElementById(\'printPreview\').style.display=\'none\'">CLOSE</button></div></div>'+
+   '<div class="titlebox"><h2>BANATI</h2><h3>'+title.toUpperCase()+'</h3>'+
+   '<div class="scope">'+$('gYear').selectedOptions[0].textContent+'  |  '+$('gTerm').selectedOptions[0].textContent+'  |  '+currentSectionName+'</div>'+
+   '<div class="meta">Date: '+new Date().toLocaleDateString('en-GB')+'</div></div><div>'+body+'</div>';
+  $('printPreview').style.display='block';$('printPreview').scrollIntoView({behavior:'smooth'});
+ }finally{
+  $(btn).textContent=oldText;
+  $(btn).disabled=(type==='master'||type==='grade')?!canViewSection()
+   :type==='stream'?!canViewSection()&&!myClasses.length:false;
+  $('genStatus').textContent='';
+ }
+}
+loadLevels();
+</script></body></html>
+
+

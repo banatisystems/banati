@@ -1,0 +1,435 @@
+﻿<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Banati - Subject Selection</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box;font-family:Arial,sans-serif}body{margin:0;background:#f4f6fb;color:#17233b}
+header{background:#0f2a5c;color:#fff;padding:16px 20px;display:flex;justify-content:space-between}header a{color:#fff;text-decoration:none}
+main{max-width:1100px;margin:auto;padding:20px}.card{background:#fff;border-radius:16px;padding:20px;box-shadow:0 2px 10px rgba(0,0,0,.06)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:30px}
+label{display:block;margin:12px 0 5px;font-weight:bold;font-size:14px}input,select{width:100%;padding:11px;border:1px solid #d0d7e6;border-radius:8px}
+.searchrow{display:flex;gap:10px}.searchrow input{flex:1}
+.buttons{margin-top:20px;display:flex;gap:10px;flex-wrap:wrap}button{padding:12px 16px;border:0;border-radius:8px;cursor:pointer;background:#e8edf7}
+button:disabled{opacity:.45;cursor:not-allowed}.save{background:#159947;color:#fff}.exit{background:#d92d20;color:#fff}
+.printready{background:#159947!important;color:#fff!important}
+.blink{background:#ffeb3b!important;color:#000!important}
+#coreList{border:1px solid #d0d7e6;border-radius:8px;padding:10px;min-height:140px;background:#f9fbff}
+.enrolled{margin-top:16px}.enrolled table{width:100%;min-width:1000px;border-collapse:collapse;font-size:11px}
+.enrolled th,.enrolled td{padding:5px 4px;border-bottom:1px solid #e3e8f2;text-align:left}
+.enrolled th{background:#0f2a5c;color:#fff}.enrolled tbody tr{cursor:pointer}.enrolled tbody tr:hover{background:#f4f6fb}
+.pager{display:flex;gap:10px;align-items:center;margin-top:8px}.pager button{padding:8px 12px}
+@media(max-width:800px){.grid{grid-template-columns:1fr}}
+</style></head><body>
+<header><b>BANATI</b><a href="dashboard.html">&lt; Back to Dashboard</a></header>
+<main><div class="card"><h2>SUBJECT SELECTION</h2>
+<div class="grid">
+<div>
+<label>Academic Year</label><select id="academicyear"></select>
+<label>Level</label><select id="level"></select>
+<label>Grade</label><select id="grade" disabled></select>
+<label>Stream</label><select id="stream" disabled></select>
+<label>Search Learner</label>
+<div class="searchrow"><input id="search" placeholder="Search by Name or AdmNo...">
+<button onclick="doSearch()">Search</button><button onclick="clearSearch()">Clear</button></div>
+<label>Learner</label><select id="learner" disabled></select>
+</div>
+<div>
+<label>Learner Name</label><input id="learnername" readonly>
+<label>Adm No.</label><input id="admno" readonly>
+<div id="pathwayBox"><label>Pathway</label><select id="pathway" disabled></select>
+<label>Track</label><select id="track" disabled></select></div>
+<label id="lbl1">Language:</label><select id="elective1" disabled></select>
+<label id="lbl2">Mathematics:</label><select id="elective2" disabled></select>
+<div id="box3" style="display:none"><label id="lbl3">Elective Three</label><select id="elective3" disabled></select></div>
+<label>Core Subjects</label><div id="coreList"></div>
+</div></div>
+
+<div class="buttons">
+<button class="save" id="btnSave" onclick="saveAll(false)" disabled>SAVE</button>
+<button id="btnUnlock" onclick="toggleUnlock()" disabled>Unlock Pathway: OFF</button>
+<button id="btnEdit" onclick="editMode()" disabled>EDIT</button>
+<button id="btnUpdate" onclick="saveAll(true)" disabled>UPDATE</button>
+<button id="btnPDFLevel" onclick="exportPDF('level')" disabled>PRINT LEVEL</button>
+<button id="btnPDFGrade" onclick="exportPDF('grade')" disabled>PRINT GRADE</button>
+<button id="btnPDFStream" onclick="exportPDF('stream')" disabled>PRINT STREAM</button>
+<button id="btnPDFOne" onclick="exportPDF('learner')" disabled>PRINT LEARNER</button>
+<button class="exit" onclick="location.href='dashboard.html'">EXIT</button>
+</div>
+
+<div class="enrolled"><h3>Learners Subject Selection List</h3>
+<div style="overflow-x:auto">
+<table><thead id="enrolledHead"></thead>
+<tbody id="enrolledList"><tr><td>Select Year and Level</td></tr></tbody></table>
+</div>
+<div class="pager"><button type="button" id="btnEnrPrev" onclick="enrPage--;renderEnrolled()" disabled>Back</button>
+<span id="enrPageInfo">Page 1 of 1</span>
+<button type="button" id="btnEnrNext" onclick="enrPage++;renderEnrolled()" disabled>Next</button></div>
+</div>
+
+</div></main>
+<script>
+const SUPABASE_URL="https://qtzmstwfvmglttnlxolu.supabase.co";
+const SUPABASE_ANON_KEY="sb_publishable_0tyt37Aj_woa9DlFNkB6YA_-l74ZuJI";
+const db=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+const $=id=>document.getElementById(id);
+let pathways=[],tracks=[],subjects=[],offerings=[],learnersList=[],core=[],enrolled=[],enrPage=0;
+let learnerID=0,phase=1,languageID=null,mathsID=null,religionID=null;
+let trackFor=[null,null,null,null],awaiting=0,allPathways=false,editing=false,showEdit=false,excluded=[],blinkTimer=null;
+const isL4=()=>+$('level').value===4;
+const subj=id=>subjects.find(s=>s.subjectid==id);
+const isLang=n=>!/FASIHI/i.test(n||'')&&(/KISWAHILI|KENYA SIGN|SIGN LANGUAGE/i.test(n||'')||n=='KSL');
+const isMaths=n=>/MATHEMATICS|MATHS/i.test(n||'');
+const isRel=n=>/RELIGIOUS/i.test(n||'')||['CRE','HRE','IRE'].includes(n);
+function fill(id,rows,v,t){$(id).innerHTML='<option value="">Select</option>'+rows.map(r=>`<option value="${r[v]}">${r[t]}</option>`).join('')}
+function blink(id){clearInterval(blinkTimer);['btnSave','btnEdit','btnUpdate'].forEach(x=>$(x).classList.remove('blink'));
+ if(id)blinkTimer=setInterval(()=>$(id).classList.toggle('blink'),400)}
+function setBusy(busy,btn,label){
+ document.querySelectorAll('button').forEach(b=>b.disabled=busy);
+ if(busy){btn.dataset.old=btn.textContent;btn.textContent=label;btn.disabled=true}
+ else{if(btn.dataset.old)btn.textContent=btn.dataset.old;checkSave();renderEnrolled();refreshPrint()}
+}
+function refreshPrint(){
+ let y=$('academicyear').value,l=$('level').value,g=$('grade').value,s=$('stream').value;
+ let set=(id,on)=>{$(id).disabled=!on;$(id).classList.toggle('printready',!!on)};
+ set('btnPDFLevel',y&&l);set('btnPDFGrade',y&&l&&g);
+ set('btnPDFStream',y&&l&&g&&s);set('btnPDFOne',y&&l&&learnerID);
+}
+function setElectiveLabels(){
+  if(isL4()&&phase==2){$('lbl1').textContent='Elective One';$('lbl2').textContent='Elective Two';$('lbl3').textContent='Elective Three';
+    $('box3').style.display='';$('pathwayBox').style.display='';$('btnUnlock').style.display='';}
+  else if(isL4()){$('lbl1').textContent='Language:';$('lbl2').textContent='Mathematics:';
+    $('box3').style.display='none';$('pathwayBox').style.display='';$('btnUnlock').style.display='';}
+  else{$('lbl1').textContent='Language:';$('lbl2').textContent='Religion:';
+    $('box3').style.display='none';$('pathwayBox').style.display='none';$('btnUnlock').style.display='none';}
+}
+async function loadBase(){
+  let [y,l,p,tr,s,o]=await Promise.all([
+    db.from('academicyears').select('*').order('yearname',{ascending:false}),
+    db.from('levels').select('*').order('levelname'),
+    db.from('pathways').select('*').order('pathwayname'),
+    db.from('tracks').select('*').order('trackname'),
+    db.from('subjects').select('*').order('subjectname'),
+    db.from('subjectofferings').select('*').eq('isdeleted',false)]);
+  [y,l,p,tr,s,o].forEach(r=>{if(r.error)alert(r.error.message)});
+  fill('academicyear',y.data||[],'academicyearid','yearname');
+  fill('level',l.data||[],'levelid','levelname');
+  pathways=p.data||[];tracks=tr.data||[];subjects=s.data||[];offerings=o.data||[];
+  fill('pathway',pathways,'pathwayid','pathwayname');
+  fill('grade',[],'gradeid','gradename');fill('stream',[],'streamid','streamname');
+  setElectiveLabels();refreshPrint();renderEnrolled();
+}
+function clearSubjects(){
+ phase=1;languageID=mathsID=religionID=null;trackFor=[null,null,null,null];awaiting=0;allPathways=false;
+ $('btnUnlock').textContent='Unlock Pathway: OFF';$('btnUnlock').classList.remove('blink');
+ ['elective1','elective2','elective3','track'].forEach(id=>{$(id).value='';$(id).disabled=true});
+ $('btnSave').disabled=$('btnUpdate').disabled=true;blink(null);setElectiveLabels();
+}
+function resetLearner(){clearSubjects();learnerID=0;$('learnername').value=$('admno').value='';
+ fill('learner',[],'learnerid','name');$('learner').disabled=true;refreshPrint()}
+$('academicyear').onchange=()=>{resetLearner();showEdit=false;editing=false;excluded=[];
+ if($('stream').value)loadLearnerList().then(()=>autoNext(false));refreshPrint()};
+$('level').onchange=async()=>{resetLearner();showEdit=false;editing=false;excluded=[];
+ fill('stream',[],'streamid','streamname');$('stream').disabled=true;
+ if(!$('level').value){fill('grade',[],'gradeid','gradename');$('grade').disabled=true;refreshPrint();return}
+ let g=(await db.from('grades').select('*').eq('levelid',$('level').value).order('gradeid')).data||[];
+ fill('grade',g,'gradeid','gradename');$('grade').disabled=false;setElectiveLabels();refreshPrint()};
+$('grade').onchange=async()=>{resetLearner();
+ let s=(await db.from('streams').select('*').eq('gradeid',$('grade').value).eq('isdeleted',false).order('streamname')).data||[];
+ fill('stream',s,'streamid','streamname');$('stream').disabled=false;refreshPrint()};
+$('stream').onchange=async()=>{refreshPrint();
+ if(!$('academicyear').value){alert('Select Academic Year first.');$('academicyear').focus();return}
+ showEdit=false;editing=false;await loadLearnerList();autoNext(false)};
+async function loadLearnerList(){
+ let e=(await db.from('enrollments').select('*').eq('levelid',$('level').value).eq('gradeid',$('grade').value)
+  .eq('streamid',$('stream').value).eq('academicyearid',$('academicyear').value).eq('isactive',true)).data||[];
+ let ids=e.map(x=>x.learnerid);if(!ids.length){learnersList=[];fill('learner',[],'learnerid','name');$('learner').disabled=true;return}
+ let ls=(await db.from('learners').select('*').in('learnerid',ids)).data||[];
+ let taken=(await db.from('learnersubjects').select('learnerid').eq('yearid',$('academicyear').value).in('learnerid',ids)).data||[];
+ let takenIDs=new Set(taken.map(x=>x.learnerid)),q=$('search').value.trim().toLowerCase();
+ learnersList=ls.filter(l=>showEdit?takenIDs.has(l.learnerid):!takenIDs.has(l.learnerid)&&!excluded.includes(l.learnerid))
+  .filter(l=>!q||(l.firstname+' '+(l.othernames||'')+' '+l.lastname+' '+l.admno).toLowerCase().includes(q))
+  .map(l=>({...l,name:[l.firstname,l.othernames,l.lastname].filter(Boolean).join(' ')+' - '+l.admno}))
+  .sort((a,b)=>a.name.localeCompare(b.name));
+ fill('learner',learnersList,'learnerid','name');$('learner').disabled=!learnersList.length;
+}
+function autoNext(showMsg){
+ if(!learnersList.length){resetLearner();if(showMsg){$('btnEdit').disabled=false;blink('btnEdit')}return}
+ $('learner').value=learnersList[0].learnerid;learnerChanged();
+}
+$('learner').onchange=()=>learnerChanged();
+async function learnerChanged(){
+ let l=learnersList.find(x=>x.learnerid==$('learner').value);if(!l)return;
+ learnerID=l.learnerid;$('learnername').value=[l.firstname,l.othernames,l.lastname].filter(Boolean).join(' ');$('admno').value=l.admno;
+ clearSubjects();applyLevelRules();refreshPrint();
+ let ex=(await db.from('learnersubjects').select('*').eq('learnerid',learnerID).eq('yearid',$('academicyear').value)).data||[];
+ $('btnEdit').disabled=!ex.length;if(ex.length)blink('btnEdit');
+ if(isL4())await loadPathway();
+}
+function applyLevelRules(){
+ phase=1;setElectiveLabels();let lid=+$('level').value;
+ core=subjects.filter(s=>s.levelid==lid&&s.iscompulsory&&!isLang(s.subjectname)&&!isRel(s.subjectname)&&!(isL4()&&isMaths(s.subjectname)));
+ $('coreList').innerHTML=core.map(s=>'• '+s.subjectname).join('<br>');
+ $('btnUnlock').disabled=!isL4();
+ fill('elective1',subjects.filter(s=>s.levelid==lid&&isLang(s.subjectname)),'subjectid','subjectname');
+ $('elective1').disabled=false;$('elective2').disabled=true;
+ if(!isL4()){fill('elective2',subjects.filter(s=>s.levelid==lid&&isRel(s.subjectname)),'subjectid','subjectname');$('elective2').disabled=false}
+}
+async function loadPathway(){
+ let st=(await db.from('streams').select('pathwayid').eq('streamid',$('stream').value).maybeSingle()).data;
+ let pid=st?.pathwayid;
+ if(!pid){let e=(await db.from('enrollments').select('pathwayid').eq('learnerid',learnerID).eq('academicyearid',$('academicyear').value).eq('isactive',true).maybeSingle()).data;pid=e?.pathwayid}
+ if(!pid){if(confirm('Learner has NO Pathway. Open Registration to update it?'))location.href='learners.html?admno='+$('admno').value;return false}
+ $('pathway').value=pid;$('pathway').disabled=true;return true;
+}
+function mathsName(){let p=pathways.find(x=>x.pathwayid==$('pathway').value);return /STEM/i.test(p?.pathwayname||'')?'Core Mathematics':'Essential Mathematics'}
+$('elective1').onchange=()=>{
+ if(isL4()&&phase==2){if(!$('elective1').value)return;$('elective1').disabled=true;askTrack(2);checkSave();return}
+ languageID=+$('elective1').value;
+ if(isL4()){$('lbl2').textContent='Mathematics: ('+mathsName()+')';
+  fill('elective2',subjects.filter(s=>s.levelid==4&&s.subjectname==mathsName()),'subjectid','subjectname');
+  $('elective2').disabled=false;
+  if($('elective2').options.length==2){$('elective2').value=$('elective2').options[1].value;$('elective2').onchange()}
+ }else checkSave();
+};
+$('elective2').onchange=()=>{
+ if(isL4()&&phase==1){mathsID=+$('elective2').value;$('elective1').disabled=$('elective2').disabled=true;askTrack(1);return}
+ if(isL4()&&phase==2){if(!$('elective2').value)return;$('elective2').disabled=true;askTrack(3);checkSave();return}
+ religionID=+$('elective2').value;$('elective1').disabled=$('elective2').disabled=true;checkSave();
+};
+$('elective3').onchange=()=>{if(!$('elective3').value)return;$('elective3').disabled=true;$('track').disabled=true;checkSave()};
+function askTrack(n){
+  [1,2,3].forEach(i=>$('elective'+i).disabled=true);
+  if(allPathways){awaiting=0;loadElective(n,0);return}
+  awaiting=n;fill('track',tracks.filter(t=>t.pathwayid==$('pathway').value),'trackid','trackname');
+  $('track').value='';$('track').disabled=false;$('track').focus();
+}
+$('track').onchange=()=>{
+  if(!awaiting||!$('track').value)return;
+  let n=awaiting;awaiting=0;trackFor[n]=+$('track').value;$('track').disabled=true;
+  if(n==1){phase=2;setElectiveLabels();$('elective1').value=$('elective2').value=$('elective3').value=''}
+  loadElective(n,trackFor[n]);
+};
+function loadElective(n,trackID){
+  [1,2,3].forEach(i=>$('elective'+i).disabled=true);
+  let excl=[$('elective1').value,$('elective2').value].map(Number);
+  let religionTaken=excl.some(id=>isRel(subj(id)?.subjectname));
+  let rows=subjects.filter(s=>s.levelid==4&&!s.iscompulsory&&!isLang(s.subjectname)&&!isMaths(s.subjectname)
+    &&!excl.includes(s.subjectid)&&!(religionTaken&&isRel(s.subjectname))
+    &&offerings.some(o=>o.subjectid==s.subjectid&&o.slotid==n)
+    &&(allPathways||s.trackid==trackID||(isRel(s.subjectname)&&/Human/i.test(tracks.find(t=>t.trackid==trackID)?.trackname||''))));
+  fill('elective'+n,rows,'subjectid','subjectname');
+  if(!rows.length){
+    let tname=tracks.find(t=>t.trackid==trackID)?.trackname||'';
+    alert('No subjects for Track "'+tname+'", Slot '+n+'. Pick another Track.\nOfferings loaded: '+offerings.length);
+    if(allPathways){allPathways=false;$('btnUnlock').textContent='Unlock Pathway: OFF'}
+    askTrack(n);return;
+  }
+  $('elective'+n).disabled=false;$('elective'+n).focus();
+}
+function toggleUnlock(){
+ if(!isL4())return;allPathways=!allPathways;
+ $('btnUnlock').textContent='Unlock Pathway: '+(allPathways?'ON':'OFF');
+ $('btnUnlock').classList.toggle('blink',allPathways);
+ alert(allPathways?'Pathway UNLOCKED. Electives from all pathways.':'Pathway LOCKED again.');
+ if(phase==2){let n=!$('elective1').value?1:!$('elective2').value?2:!$('elective3').value?3:0;if(n)askTrack(n)}
+}
+function checkSave(){
+ let ok=isL4()?languageID&&mathsID&&$('elective1').value&&$('elective2').value&&$('elective3').value:languageID&&religionID;
+ $('btnSave').disabled=!(ok&&!editing);$('btnUpdate').disabled=!(ok&&editing);
+ $('btnUnlock').disabled=!isL4();refreshPrint();
+ if(ok)blink(editing?'btnUpdate':'btnSave');
+}
+async function doSearch(){
+ if(!$('academicyear').value){alert('Select Academic Year first.');return}
+ if(!$('grade').value||!$('stream').value){alert('Select Level, Grade and Stream first.');return}
+ showEdit=true;editing=true;await loadLearnerList();autoNext(false);if(learnerID)loadForEdit()}
+async function clearSearch(){$('search').value='';showEdit=true;editing=true;await loadLearnerList();autoNext(false);if(learnerID)loadForEdit()}
+async function editMode(){
+ if(!$('academicyear').value){alert('Select Academic Year first.');return}
+ showEdit=true;editing=true;await loadLearnerList();autoNext(false);if(learnerID)loadForEdit()}
+async function loadForEdit(){
+ let ex=(await db.from('learnersubjects').select('*').eq('learnerid',learnerID).eq('yearid',$('academicyear').value)).data||[];
+ applyLevelRules();if(isL4())await loadPathway();
+ ex.forEach(r=>{let n=subj(r.subjectid)?.subjectname;
+  if(isLang(n)){languageID=r.subjectid;$('elective1').value=r.subjectid}
+  else if(isL4()&&isMaths(n)){mathsID=r.subjectid;fill('elective2',[subj(r.subjectid)],'subjectid','subjectname');$('elective2').value=r.subjectid}
+  else if(!isL4()&&isRel(n)){religionID=r.subjectid;$('elective2').value=r.subjectid}});
+ $('btnUpdate').disabled=false;blink('btnUpdate');
+}
+function row(subjectID,type,trackID){
+ let off=type=='Elective'?offerings.find(o=>o.subjectid==subjectID):null;
+ return{learnerid:learnerID,admno:$('admno').value,gradeid:+$('grade').value,streamid:+$('stream').value,
+ pathwayid:isL4()?+$('pathway').value:0,trackid:isL4()?(trackID||subj(subjectID)?.trackid||0):0,
+ subjecttype:type,yearid:+$('academicyear').value,subjectid:+subjectID,offeringid:off?off.offeringid:null};
+}
+async function saveAll(update){
+ if(!$('academicyear').value){alert('Select Academic Year first.');return}
+ let btn=update?$('btnUpdate'):$('btnSave');
+ setBusy(true,btn,update?'UPDATING, PLEASE WAIT...':'SAVING, PLEASE WAIT...');
+ try{
+  let rows=[],seen=new Set(),add=(id,type,track)=>{if(id&&!seen.has(+id)){seen.add(+id);rows.push(row(id,type,track))}};
+  core.forEach(s=>add(s.subjectid,'Compulsory',0));add(languageID,'Compulsory',0);
+  if(isL4()){add(mathsID,'Compulsory',0);[1,2,3].forEach(n=>add($('elective'+n).value,'Elective',trackFor[n]))}
+  else add(religionID,'Compulsory',0);
+  if(update){let d=await db.from('learnersubjects').delete().eq('learnerid',learnerID).eq('yearid',$('academicyear').value);
+   if(d.error)throw d.error}
+  let r=await db.from('learnersubjects').insert(rows);
+  if(r.error)throw r.error;
+  alert(update?'Updated successfully!':'Saved successfully!');
+  if(!update)excluded.push(learnerID);
+  showEdit=false;editing=false;blink(null);
+  await loadLearnerList();autoNext(true);await loadEnrolled();
+ }catch(e){alert((update?'NOT UPDATED.':'NOT SAVED.')+' Check network and retry.\n\n'+(e.message||e))}
+ finally{setBusy(false,btn)}
+}
+function subjectOrder(r){
+ let n=subj(r.subjectid)?.subjectname||'';
+ if(r.subjecttype=='Elective'){let o=offerings.find(x=>x.offeringid==r.offeringid)||offerings.find(x=>x.subjectid==r.subjectid);return 100+(o?o.slotid:9)}
+ if(isLang(n))return 50;if(isMaths(n)||isRel(n))return 60;return 10;
+}
+function subjectHeads(maxComp,maxElec){
+ let heads=[];
+ for(let i=1;i<=maxComp;i++)heads.push('Subject '+i);
+ for(let i=1;i<=maxElec;i++)heads.push('Elective '+i);
+ return heads;
+}
+async function scopeData(mode){
+ let q=db.from('enrollments').select('*').eq('academicyearid',$('academicyear').value).eq('levelid',$('level').value).eq('isactive',true);
+ if(mode=='learner')q=q.eq('learnerid',learnerID);
+ else if(mode=='grade')q=q.eq('gradeid',$('grade').value);
+ else if(mode=='stream')q=q.eq('gradeid',$('grade').value).eq('streamid',$('stream').value);
+ else if(mode=='list'){if($('grade').value)q=q.eq('gradeid',$('grade').value);if($('stream').value)q=q.eq('streamid',$('stream').value)}
+ let e=await q;if(e.error)throw e.error;
+ let enr=e.data||[],ids=enr.map(x=>x.learnerid);if(!ids.length)return[];
+ let [lr,gr,sr]=await Promise.all([
+  db.from('learners').select('learnerid,admno,firstname,lastname,othernames,gender').in('learnerid',ids),
+  db.from('grades').select('gradeid,gradename'),db.from('streams').select('streamid,streamname')]);
+ [lr,gr,sr].forEach(r=>{if(r.error)throw r.error});
+ let ls=await db.from('learnersubjects').select('*').eq('yearid',$('academicyear').value).in('learnerid',ids);
+ if(ls.error)throw ls.error;
+ if(!(ls.data||[]).length){
+   ls=await db.from('learnersubjects').select('*').in('learnerid',ids);
+   if(ls.error)throw ls.error;
+ }
+ let lm={},gm={},sm={},comp={},elec={};
+ (lr.data||[]).forEach(x=>lm[x.learnerid]=x);(gr.data||[]).forEach(x=>gm[x.gradeid]=x.gradename);(sr.data||[]).forEach(x=>sm[x.streamid]=x.streamname);
+ (ls.data||[]).sort((a,b)=>subjectOrder(a)-subjectOrder(b)||(subj(a.subjectid)?.subjectname||'').localeCompare(subj(b.subjectid)?.subjectname||''))
+  .forEach(r=>{let t=r.subjecttype=='Elective'?elec:comp;(t[r.learnerid]=t[r.learnerid]||[]).push(subj(r.subjectid)?.subjectname||('Subject '+r.subjectid))});
+ return enr.map(x=>{let l=lm[x.learnerid]||{},c=comp[x.learnerid]||[],el=elec[x.learnerid]||[];
+  return{learnerid:x.learnerid,gradeid:x.gradeid,streamid:x.streamid,gender:l.gender||'',
+  admno:l.admno||'',name:[l.firstname,l.lastname,l.othernames].filter(Boolean).join(' '),
+  grade:gm[x.gradeid]||'',stream:sm[x.streamid]||'',compulsory:c,electives:el,subjects:[...c,...el]}})
+  .sort((a,b)=>a.gradeid-b.gradeid||a.streamid-b.streamid||a.name.localeCompare(b.name));
+}
+async function loadEnrolled(){enrPage=0;
+ if(!$('academicyear').value||!$('level').value){enrolled=[];renderEnrolled();refreshPrint();return}
+ try{enrolled=await scopeData('list')}catch(e){alert(e.message);enrolled=[]}
+ renderEnrolled();refreshPrint();
+}
+function renderEnrolled(){
+ let maxComp=Math.max(...enrolled.map(r=>r.compulsory.length),0);
+ let maxElec=Math.max(...enrolled.map(r=>r.electives.length),0);
+ let heads=subjectHeads(maxComp,maxElec);
+ $('enrolledHead').innerHTML='<tr><th>No.</th><th>Adm/Assessment No</th><th>Name</th><th>Grade</th><th>Stream</th>'+heads.map(h=>'<th>'+h+'</th>').join('')+'</tr>';
+ let pages=Math.max(1,Math.ceil(enrolled.length/10));
+ if(enrPage>=pages)enrPage=pages-1;if(enrPage<0)enrPage=0;
+ let rows=enrolled.slice(enrPage*10,enrPage*10+10);
+ $('enrolledList').innerHTML=rows.length?rows.map((x,i)=>{
+   let cells=[...Array.from({length:maxComp},(_,k)=>x.compulsory[k]||''),
+              ...Array.from({length:maxElec},(_,k)=>x.electives[k]||'')];
+   return `<tr onclick="pickEnrolled(${x.learnerid})"><td>${enrPage*10+i+1}</td><td>${x.admno}</td><td>${x.name}</td><td>${x.grade}</td><td>${x.stream}</td>`+
+     cells.map(c=>'<td>'+c+'</td>').join('')+'</tr>'}).join('')
+   :'<tr><td colspan="'+(5+heads.length)+'">No enrolled learners</td></tr>';
+ let withSubj=enrolled.filter(r=>r.subjects.length).length;
+ $('enrPageInfo').textContent='Page '+(enrPage+1)+' of '+pages+' ('+enrolled.length+' learners, '+withSubj+' with subjects)';
+ $('btnEnrPrev').disabled=enrPage==0;$('btnEnrNext').disabled=enrPage>=pages-1;
+}
+async function pickEnrolled(id){
+ let e=(await db.from('enrollments').select('*').eq('learnerid',id).eq('academicyearid',$('academicyear').value).eq('isactive',true).maybeSingle()).data;
+ if(!e)return;
+ $('level').value=e.levelid;await $('level').onchange();
+ $('grade').value=e.gradeid;await $('grade').onchange();
+ $('stream').value=e.streamid;refreshPrint();
+ showEdit=true;editing=true;await loadLearnerList();
+ if(!learnersList.some(x=>x.learnerid==id)){showEdit=false;editing=false;await loadLearnerList()}
+ $('learner').value=id;await learnerChanged();
+ if(editing)loadForEdit();
+ window.scrollTo(0,0);
+}
+function exportScope(mode){
+ if(mode=='learner')return 'Learner: '+$('learnername').value+'\nAdm/Assessment No: '+$('admno').value;
+ let t=['Year: '+$('academicyear').selectedOptions[0].text,'Level: '+$('level').selectedOptions[0].text];
+ if(mode=='level')t.push('Whole Level');
+ if(mode=='grade'||mode=='stream')t.push('Grade: '+$('grade').selectedOptions[0].text);
+ if(mode=='stream')t.push('Stream: '+$('stream').selectedOptions[0].text);
+ return t.join('\n');
+}
+async function exportPDF(mode){
+ if(!$('academicyear').value){alert('Select Academic Year first.');$('academicyear').focus();return}
+ if(!$('level').value){alert('Select Level first.');$('level').focus();return}
+ if((mode=='grade'||mode=='stream')&&!$('grade').value){alert('Select Grade first.');return}
+ if(mode=='stream'&&!$('stream').value){alert('Select Stream first.');return}
+ if(mode=='learner'&&!learnerID){alert('Select a learner first.');return}
+ if(!confirm('Print this selection?\n\n'+exportScope(mode)))return;
+ let btn={level:$('btnPDFLevel'),grade:$('btnPDFGrade'),stream:$('btnPDFStream'),learner:$('btnPDFOne')}[mode];
+ setBusy(true,btn,'PREPARING PDF, PLEASE WAIT...');
+ try{
+  let rows=await scopeData(mode);
+  if(!rows.length){alert('No records for selected Year/Level/Grade/Stream.');return}
+  let maxComp=Math.max(...rows.map(r=>r.compulsory.length),0);
+  let maxElec=Math.max(...rows.map(r=>r.electives.length),0);
+  let heads=subjectHeads(maxComp,maxElec);
+  let boys=rows.filter(r=>/BOY/i.test(r.gender)).length;
+  let girls=rows.filter(r=>/GIRL/i.test(r.gender)).length;
+  let title={level:'LEVEL SUBJECTS',grade:'GRADE SUBJECTS',stream:'STREAM SUBJECTS',learner:'LEARNER SUBJECTS'}[mode];
+  let scope=[$('academicyear').selectedOptions[0].text,$('level').selectedOptions[0].text];
+  if(mode=='grade'||mode=='stream')scope.push($('grade').selectedOptions[0].text);
+  if(mode=='stream')scope.push($('stream').selectedOptions[0].text);
+  if(mode=='learner')scope.push(rows[0].name);
+  let subjW=heads.length?((100-3-11-15-8-8)/heads.length):10;
+  let w=window.open('');if(!w){alert('Allow pop-ups to view PDF.');return}
+  w.document.write(`<!DOCTYPE html><html><head><title>BANATI - ${title}</title><style>
+  *{box-sizing:border-box;font-family:Arial,sans-serif}body{margin:0;background:#fff;color:#17233b}
+  .top{display:flex;justify-content:flex-end;gap:8px;padding:10px 14px;background:#fff}
+  .top button{padding:10px 16px;border:0;border-radius:6px;cursor:pointer;font-weight:bold}
+  .print{background:#159947;color:#fff}.close{background:#dbe7f5;color:#17233b}
+  .bar{background:#16283f;color:#fff;padding:14px 18px;font-weight:bold;letter-spacing:1px}
+  .page{padding:14px 18px}
+  h1{text-align:center;margin:0;font-size:22px}h2{text-align:center;margin:2px 0;font-size:15px}
+  .sub{text-align:center;font-size:12px;font-weight:bold;margin:2px 0}
+  .date{text-align:center;font-size:11px;color:#444;margin-bottom:12px}
+  table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:11px}
+  th,td{border-bottom:1px solid #d8dee9;padding:6px 4px;text-align:left;word-wrap:break-word;overflow-wrap:anywhere;vertical-align:top}
+  th{background:#16283f;color:#fff;font-size:10px}.total{font-size:11px;margin-top:8px}
+  @page{size:A4 landscape;margin:5mm}
+  @media print{.top{display:none}.page{padding:0}
+    table{font-size:7px}th{font-size:7px;background:#16283f!important;color:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .bar{background:#16283f!important;color:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    th,td{padding:3px 2px;border:1px solid #999}thead{display:table-header-group}tr{page-break-inside:avoid}
+    h1{font-size:16px}h2{font-size:12px}}
+  </style></head><body>
+  <div class="top">
+  <button class="print" onclick="window.print()">PRINT / SAVE PDF</button>
+  <button class="close" onclick="window.close()">CLOSE</button></div>
+  <div class="bar">${title}</div>
+  <div class="page"><h1>BANATI</h1><h2>${title}</h2>
+  <div class="sub">${scope.join(' | ')}</div>
+  <div class="date">Date: ${new Date().toLocaleDateString('en-GB')} | Total: ${rows.length} | Boys: ${boys} | Girls: ${girls}</div>
+  <table><colgroup><col style="width:3%"><col style="width:11%"><col style="width:15%"><col style="width:8%"><col style="width:8%">
+  ${heads.map(()=>'<col style="width:'+subjW+'%">').join('')}</colgroup>
+  <thead><tr><th>No.</th><th>Adm/Assessment No</th><th>Name</th><th>Grade</th><th>Stream</th>${heads.map(h=>'<th>'+h+'</th>').join('')}</tr></thead>
+  <tbody>${rows.map((r,i)=>{
+    let cells=[...Array.from({length:maxComp},(_,k)=>r.compulsory[k]||''),
+               ...Array.from({length:maxElec},(_,k)=>r.electives[k]||'')];
+    return '<tr><td>'+(i+1)+'</td><td>'+r.admno+'</td><td>'+r.name+'</td><td>'+r.grade+'</td><td>'+r.stream+'</td>'+cells.map(c=>'<td>'+c+'</td>').join('')+'</tr>'}).join('')}
+  </tbody></table>
+  <div class="total">Total Learners: ${rows.length} &nbsp; Boys: ${boys} &nbsp; Girls: ${girls}</div>
+  </div></body></html>`);
+  w.document.close();w.focus();
+ }catch(e){alert('PDF FAILED. Check network and retry.\n\n'+(e.message||e))}
+ finally{setBusy(false,btn)}
+}
+['academicyear','level','grade','stream'].forEach(id=>$(id).addEventListener('change',()=>setTimeout(loadEnrolled,300)));
+loadBase();
+</script></body></html>

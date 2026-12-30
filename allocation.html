@@ -1,0 +1,425 @@
+﻿<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Banati - Subject Allocation</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box;font-family:Arial,sans-serif}body{margin:0;background:#f4f6fb;color:#17233b}
+header{background:#0f2a5c;color:#fff;padding:16px 20px;display:flex;justify-content:space-between}header a{color:#fff;text-decoration:none}
+main{max-width:1200px;margin:auto;padding:20px}.card{background:#fff;border-radius:16px;padding:20px;box-shadow:0 2px 10px rgba(0,0,0,.06)}
+.grid{display:grid;grid-template-columns:340px 1fr;gap:24px}@media(max-width:800px){.grid{grid-template-columns:1fr}}
+h3{color:#0f2a5c}label{display:block;margin:12px 0 5px;font-weight:bold;font-size:14px}
+input,select{width:100%;padding:11px;border:1px solid #d0d7e6;border-radius:8px}
+.buttons{margin-top:20px;display:flex;gap:10px;flex-wrap:wrap}
+button{padding:12px 16px;border:0;border-radius:8px;cursor:pointer;background:#e8edf7}
+button:disabled{opacity:.45;cursor:not-allowed}
+.save{background:#159947;color:#fff}.exit{background:#d92d20;color:#fff}
+.printready{background:#159947!important;color:#fff!important;font-weight:bold}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:9px;border-bottom:1px solid #e3e8f2;text-align:left}
+th{background:#0f2a5c;color:#fff}.box{background:#f4f6fb;border-radius:8px;padding:12px;white-space:pre-line}
+.tableWrap{max-height:520px;overflow:auto;border:1px solid #e3e8f2;border-radius:8px}
+.tableWrap th{position:sticky;top:0;z-index:1}.tableWrap td{padding:6px 9px}
+.pager{display:flex;gap:10px;align-items:center;margin-top:10px}.pager button{padding:9px 14px}
+#roleMsg{padding:12px;border-radius:8px;background:#eff6ff;margin-bottom:14px;font-weight:bold}
+</style></head><body>
+<header><b>BANATI</b><a href="dashboard.html">&lt; Back to Dashboard</a></header>
+<main><div class="card"><h2>Teacher Subject Allocation</h2>
+<div id="roleMsg">Checking login...</div>
+<div class="grid"><div>
+<label>Section</label><select id="section" disabled></select>
+<label>Academic Year</label><select id="year"></select>
+<label>Term</label><select id="term"></select>
+<label>SEARCH Teacher</label><input id="search" placeholder="Type teacher name">
+<label>Teacher</label><select id="teacher"></select>
+<label>Department</label><div style="display:flex;gap:10px">
+<select id="department" disabled style="flex:1"></select>
+<button id="btnChangeDept" onclick="changeDept()" disabled>Change / ALL</button></div>
+<label>Pathway</label><input id="pathway" disabled>
+<label>Grade</label><select id="grade" disabled></select>
+<label>Stream</label><select id="stream" disabled></select>
+<label>Subject</label><div style="display:flex;gap:10px;align-items:end">
+<select id="subject" disabled style="flex:1"></select>
+<div style="width:90px"><label>Lessons</label><input id="lessons" disabled></div></div>
+<div class="buttons">
+<button class="save" id="btnAllocate" onclick="allocate()" disabled>Allocate</button>
+<button class="exit" id="btnRemove" onclick="removeSelected()" disabled>Remove Selected</button>
+<button id="btnPrintAlloc" onclick="printAllocations()" disabled>PRINT / PDF</button>
+</div>
+<h3>Class Teacher</h3>
+<p>Select Teacher, Grade, Stream, Year and Term above.</p>
+<div class="buttons">
+<button class="save" id="btnClassTeacher" onclick="assignClassTeacher()" disabled>ASSIGN CLASS TEACHER</button>
+</div>
+<div id="classTeacherList" class="box" style="margin-top:12px">Loading class teachers...</div>
+</div><div>
+<h3>Totals</h3><div class="box" id="totals">Totals: -</div>
+<h3 id="teacherLoad">Teacher load: -</h3>
+<h3>All Subject Allocations</h3>
+<label><input type="checkbox" id="showAll" style="width:auto"> Show All Teachers</label>
+<div class="tableWrap"><table><thead><tr><th></th><th>Teacher</th><th>Subject</th><th>Grade</th><th>Stream</th></tr></thead>
+<tbody id="allocated"></tbody></table></div>
+<div class="pager"><button id="btnPrev" onclick="allocPage--;renderAllocs()" disabled>Back</button>
+<span id="pageInfo">Page 1 of 1</span>
+<button id="btnNext" onclick="allocPage++;renderAllocs()" disabled>Next</button></div>
+</div></div></div>
+<div id="printModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99;padding:10px">
+<div style="background:#fff;height:100%;border-radius:12px;display:flex;flex-direction:column;overflow:hidden">
+<div style="display:flex;gap:10px;align-items:center;padding:10px;background:#0f2a5c;color:#fff">
+<b id="printTitle" style="flex:1">Print Preview</b>
+<button onclick="doPrint()" style="background:#159947;color:#fff">PRINT / SAVE PDF</button>
+<button onclick="closePrint()">CLOSE</button></div>
+<iframe id="printFrame" style="flex:1;width:100%;border:0;background:#fff"></iframe>
+</div></div></main>
+<script>
+const SUPABASE_URL="https://qtzmstwfvmglttnlxolu.supabase.co";
+const SUPABASE_ANON_KEY="sb_publishable_0tyt37Aj_woa9DlFNkB6YA_-l74ZuJI";
+const db=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+const $=id=>document.getElementById(id);
+const sectionNames={1:'Primary School',2:'Junior School',3:'Senior School'};
+const headRoles=['Super Admin','Head of Institution','Chief Principal','Principal','Senior Headteacher','Headteacher'];
+const deputyRoles=['Deputy Principal Academics','Deputy Principal Administration','Deputy Headteacher'];
+let currentUser=null;
+try{currentUser=JSON.parse(localStorage.getItem('banatiUser')||'null')}catch(e){}
+function mySchoolId(){return currentUser.schoolid}
+function mySection(){return +currentUser.section}
+function isDOS(){return currentUser.role==='Director of Studies'||currentUser.role==='Deputy Director of Studies'}
+function canEdit(){return isDOS()}
+function canView(){return canEdit()||headRoles.includes(currentUser.role)||deputyRoles.includes(currentUser.role)}
+let levels=[],depts=[],teachers=[],grades=[],streams=[],subjects=[],pathways=[],years=[],terms=[],offerings=[],allocs=[],classTeachers=[],allocPage=0,printBusy=false,allocating=false;
+const val=id=>$(id).value?+$(id).value:null;
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function selText(id){let e=$(id);return e.value?e.selectedOptions[0].text:''}
+function fill(id,rows,v,t){let old=$(id).value;$(id).innerHTML='<option value="">Select</option>'+rows.map(r=>`<option value="${r[v]}">${typeof t=='function'?t(r):r[t]}</option>`).join('');if([...$(id).options].some(o=>o.value==old))$(id).value=old}
+async function get(table){let r=await db.from(table).select('*');if(r.error){alert(table+': '+r.error.message);return[]}return r.data||[]}
+async function loadBase(){
+ if(!currentUser||!currentUser.schoolid||!currentUser.section){location.href='login.html';return}
+ if(!canView()){alert('Allocation is for DOS, Head/Principal and Deputy only.');location.href='dashboard.html';return}
+ $('section').innerHTML=`<option value="${mySection()}">${sectionNames[mySection()]}</option>`;
+ $('section').value=mySection();$('section').disabled=true;
+ $('roleMsg').textContent=(currentUser.name||'')+' - '+(currentUser.role||'')+' - '+sectionNames[mySection()]+(canEdit()?' - You can allocate':' - View and print only');
+ [levels,depts,teachers,grades,streams,subjects,pathways,years,terms,offerings]=await Promise.all(
+ ['levels','departments','teachers','grades','streams','subjects','pathways','academicyears','terms','subjectofferings'].map(get));
+ levels=levels.filter(x=>!x.isdeleted&&+x.sectionorder===mySection());
+ depts=depts.filter(x=>!x.isdeleted);
+ teachers=teachers.filter(x=>!x.isdeleted&&x.isactive!==false&&x.schoolid==mySchoolId()&&+x.section===mySection());
+ let lv=secLevels();
+ grades=grades.filter(x=>lv.includes(x.levelid));
+ let gradeIds=grades.map(x=>x.gradeid);
+ streams=streams.filter(x=>gradeIds.includes(x.gradeid));
+ subjects=subjects.filter(x=>lv.includes(x.levelid));
+ offerings=offerings.filter(x=>subjects.some(s=>s.subjectid==x.subjectid));
+ fill('department',depts.sort((a,b)=>a.departmentname.localeCompare(b.departmentname)),'departmentid','departmentname');
+ fill('year',years.filter(x=>x.isactive!==false).sort((a,b)=>String(b.yearname).localeCompare(a.yearname)),'academicyearid','yearname');
+ fill('teacher',[],'teacherid','teachername');fill('grade',[],'gradeid','gradename');
+ fill('stream',[],'streamid','streamname');fill('subject',[],'subjectid','subjectname');fill('term',[],'termid','termname');
+ loadTeachers();loadGrades();
+ await loadAllocs();await loadClassTeachers();updateState();
+}
+const secLevels=()=>levels.filter(x=>+x.sectionorder===mySection()).map(x=>x.levelid);
+const isPrimary=()=>mySection()===1;
+const allDept=()=>(depts.find(x=>x.departmentname=='ALL')||{}).departmentid;
+const teacher=()=>teachers.find(x=>x.teacherid==val('teacher'));
+const grade=()=>grades.find(x=>x.gradeid==val('grade'));
+const stream=()=>streams.find(x=>x.streamid==val('stream'));
+const levelName=id=>(levels.find(x=>x.levelid==id)||{}).levelname||'';
+const isSenior=()=>grade()&&levelName(grade().levelid).toLowerCase().includes('senior');
+function loadTeachers(){
+ let q=$('search').value.trim().toLowerCase();
+ let rows=teachers.filter(x=>!q||x.teachername.toLowerCase().includes(q))
+ .sort((a,b)=>a.teachername.localeCompare(b.teachername));
+ fill('teacher',rows,'teacherid','teachername');
+}
+function loadGrades(){
+ fill('grade',grades.sort((a,b)=>a.gradeid-b.gradeid),'gradeid','gradename');
+ $('grade').disabled=false;
+}
+function loadStreams(){
+ let rows=streams.filter(x=>x.gradeid==val('grade')&&!x.isdeleted).sort((a,b)=>a.streamname.localeCompare(b.streamname));
+ fill('stream',rows,'streamid',r=>r.streamname+((pathways.find(p=>p.pathwayid==r.pathwayid)||{}).pathwayname?' - '+pathways.find(p=>p.pathwayid==r.pathwayid).pathwayname:''));
+ $('stream').disabled=!val('grade');refreshPathway();
+}
+function refreshPathway(){let p=stream()&&pathways.find(x=>x.pathwayid==stream().pathwayid);$('pathway').value=p?p.pathwayname:''}
+async function loadAllocs(){
+ let r=await db.from('subjectteachers').select('*').eq('isactive',true).eq('isdeleted',false);
+ if(r.error){alert(r.error.message);return}
+ let teacherIds=teachers.map(x=>x.teacherid),gradeIds=grades.map(x=>x.gradeid);
+ allocs=(r.data||[]).filter(a=>teacherIds.includes(a.teacherid)&&gradeIds.includes(a.gradeid));
+ renderAllocs();refreshTotals();refreshLoad();
+}
+async function loadClassTeachers(){
+ let r=await db.from('classteachers').select('*')
+  .eq('schoolid',mySchoolId()).eq('section',mySection())
+  .eq('isactive',true).eq('isdeleted',false).order('gradeid');
+ if(r.error){$('classTeacherList').textContent=r.error.message;return}
+ classTeachers=r.data||[];renderClassTeachers();
+}
+function renderClassTeachers(){
+ let rows=classTeachers.filter(x=>(!val('year')||x.academicyearid==val('year'))&&(!val('term')||x.termid==val('term')));
+ $('classTeacherList').innerHTML=rows.length?rows.map(x=>
+  esc(nameOf(grades,'gradeid',x.gradeid,'gradename'))+' '+esc(nameOf(streams,'streamid',x.streamid,'streamname'))+
+  ': <b>'+esc(nameOf(teachers,'teacherid',x.teacherid,'teachername'))+'</b>'+
+  (canEdit()?` <button onclick="removeClassTeacher(${x.classteacherid})">Remove</button>`:'')
+ ).join('<br>'):'No class teachers assigned for selected Year/Term.';
+}
+async function assignClassTeacher(){
+ if(!canEdit())return alert('Only DOS can assign Class Teacher.');
+ if(!val('teacher')||!val('grade')||!val('stream')||!val('year')||!val('term'))
+  return alert('Select Teacher, Grade, Stream, Year and Term.');
+ let r=await db.from('classteachers').insert({
+  schoolid:mySchoolId(),section:mySection(),teacherid:val('teacher'),
+  gradeid:val('grade'),streamid:val('stream'),
+  academicyearid:val('year'),termid:val('term'),isactive:true,isdeleted:false});
+ if(r.error)return alert(r.error.code=='23505'?'BLOCKED: This class already has a Class Teacher for this Year/Term.':r.error.message);
+ alert('Class Teacher assigned.');await loadClassTeachers();
+}
+async function removeClassTeacher(id){
+ if(!canEdit())return;
+ if(!confirm('Remove this Class Teacher?'))return;
+ let r=await db.from('classteachers').update({isactive:false,isdeleted:true}).eq('classteacherid',id);
+ if(r.error)return alert(r.error.message);
+ await loadClassTeachers();
+}
+function filteredAllocs(){
+ return allocs.filter(a=>(!val('year')||a.academicyearid==val('year'))&&(!val('term')||a.termid==val('term'))
+ &&($('showAll').checked||a.teacherid==val('teacher')));
+}
+function refreshPrintBtn(count){
+ let b=$('btnPrintAlloc');if(!b||printBusy)return;
+ let ready=count>0&&($('showAll').checked||val('teacher'));
+ b.disabled=!ready;b.className=ready?'printready':'';
+ b.textContent=ready?($('showAll').checked?'PRINT ALL ALLOCATIONS - READY':'PRINT ALLOCATIONS - READY'):'PRINT / PDF';
+}
+function renderAllocs(){
+ if(!$('showAll').checked&&!val('teacher')){$('allocated').innerHTML='';$('pageInfo').textContent='Page 1 of 1';$('btnPrev').disabled=true;$('btnNext').disabled=true;refreshPrintBtn(0);return}
+ let rows=filteredAllocs().sort((a,b)=>String(nameOf(teachers,'teacherid',a.teacherid,'teachername')).localeCompare(nameOf(teachers,'teacherid',b.teacherid,'teachername')));
+ let pages=Math.max(1,Math.ceil(rows.length/15));
+ if(allocPage>=pages)allocPage=pages-1;if(allocPage<0)allocPage=0;
+ let pageRows=rows.slice(allocPage*15,allocPage*15+15);
+ $('allocated').innerHTML=pageRows.map(a=>`<tr><td><input type="checkbox" class="sel" value="${a.subjectteacherid}" style="width:auto" ${canEdit()?'':'disabled'} onchange="checkRemove()"></td>
+ <td>${nameOf(teachers,'teacherid',a.teacherid,'teachername')}</td><td>${nameOf(subjects,'subjectid',a.subjectid,'subjectname')}</td>
+ <td>${nameOf(grades,'gradeid',a.gradeid,'gradename')}</td><td>${nameOf(streams,'streamid',a.streamid,'streamname')}</td></tr>`).join('');
+ $('pageInfo').textContent='Page '+(allocPage+1)+' of '+pages+' ('+rows.length+' allocations)';
+ $('btnPrev').disabled=allocPage==0;$('btnNext').disabled=allocPage>=pages-1;
+ checkRemove();refreshPrintBtn(rows.length);
+}
+const nameOf=(arr,id,v,n)=>(arr.find(x=>x[id]==v)||{})[n]||'';
+function checkRemove(){$('btnRemove').disabled=!canEdit()||!document.querySelector('.sel:checked')}
+const lessonsOf=sid=>(subjects.find(x=>x.subjectid==sid)||{}).defaultlessonsperweek||0;
+function slotOf(sid){
+ let s=subjects.find(x=>x.subjectid==sid);
+ if(s&&s.iscompulsory)return 0;
+ let o=offerings.find(x=>x.subjectid==sid&&!x.isdeleted&&x.slotid);
+ return o?o.slotid:0;
+}
+function streamAllocs(g,s){return allocs.filter(a=>a.gradeid==g&&a.streamid==s&&(!val('year')||a.academicyearid==val('year'))&&(!val('term')||a.termid==val('term')))}
+function seniorBreakdown(g,s){
+ let compulsory=0,slotMax={};
+ streamAllocs(g,s).forEach(a=>{
+  let lessons=lessonsOf(a.subjectid),slot=slotOf(a.subjectid);
+  if(slot){if(!slotMax[slot]||lessons>slotMax[slot])slotMax[slot]=lessons}
+  else compulsory+=lessons;
+ });
+ let elective=Object.values(slotMax).reduce((x,v)=>x+v,0);
+ return{compulsory,elective,total:compulsory+elective,slotMax};
+}
+function streamTotal(g,s){
+ if(isSenior())return seniorBreakdown(g,s).total;
+ return streamAllocs(g,s).reduce((t,a)=>t+lessonsOf(a.subjectid),0);
+}
+function effectiveLessons(sid){
+ let newLessons=lessonsOf(sid);
+ if(isSenior()&&slotOf(sid)){
+  let maxInSlot=seniorBreakdown(val('grade'),val('stream')).slotMax[slotOf(sid)]||0;
+  if(maxInSlot>0)return newLessons>maxInSlot?newLessons-maxInSlot:0;
+ }
+ return newLessons;
+}
+function cap(){
+ if(!grade())return 40;
+ let n=levelName(grade().levelid);
+ if(n=='Lower Primary')return 30;
+ if(n=='Upper Primary')return 35;
+ if(n.toLowerCase().includes('senior'))return 38;
+ return 40;
+}
+function refreshTotals(){
+ if(!val('grade')){$('totals').textContent='Totals: -';return}
+ let rows=streams.filter(x=>x.gradeid==val('grade')&&!x.isdeleted);
+ $('totals').textContent=rows.length?rows.map(s=>{
+  if(isSenior()){let b=seniorBreakdown(val('grade'),s.streamid);
+   return s.streamname.toUpperCase()+' Compulsory '+b.compulsory+'/23 + Electives '+b.elective+'/15 = '+b.total+'/38';}
+  return s.streamname.toUpperCase()+' '+streamTotal(val('grade'),s.streamid)+'/'+cap();
+ }).join('\n'):'Totals: No streams';
+}
+function refreshLoad(){
+ if(!val('teacher')){$('teacherLoad').textContent='Teacher load: -';return}
+ let t=allocs.filter(a=>a.teacherid==val('teacher')&&(!val('year')||a.academicyearid==val('year'))&&(!val('term')||a.termid==val('term')))
+ .reduce((s,a)=>s+lessonsOf(a.subjectid),0);
+ $('teacherLoad').textContent='Teacher load: '+t+' lessons';
+}
+
+function loadSubjects(){
+ let t=teacher(),lv=grade()?[grade().levelid]:secLevels();
+ let rows=subjects.filter(s=>!s.isdeleted&&!s.istimetableonly&&lv.includes(s.levelid));
+ let noSubj=!t||(!t.subjectid1&&!t.subjectid2);
+ if(!isPrimary()&&!noSubj){
+  let already=allocs.some(a=>a.teacherid==val('teacher')&&a.gradeid==val('grade')&&a.streamid==val('stream')
+   &&(!val('year')||a.academicyearid==val('year'))&&(!val('term')||a.termid==val('term')));
+  if(!already&&val('department')&&val('department')!=allDept())
+   rows=rows.filter(s=>s.departmentid==val('department')||s.iscompulsory);
+ }
+ let path=stream()?stream().pathwayid:null;
+ if(val('stream')){
+  if(!path)rows=rows.filter(s=>!s.pathwayid);
+  else rows=rows.filter(s=>!s.pathwayid||s.pathwayid==path);
+ }
+ if(path){let pn=nameOf(pathways,'pathwayid',path,'pathwayname');
+  rows=rows.filter(s=>s.subjectname!=(pn=='STEM'?'Essential Mathematics':'Core Mathematics'))}
+ if(val('grade')&&val('stream')){
+  let taken=streamAllocs(val('grade'),val('stream')).map(a=>a.subjectid);
+  rows=rows.filter(s=>!taken.includes(s.subjectid));
+ }
+ if(isSenior()&&val('teacher')&&val('grade')){
+  let mySlots=allocs.filter(a=>a.teacherid==val('teacher')&&a.gradeid==val('grade')
+   &&(!val('year')||a.academicyearid==val('year'))&&(!val('term')||a.termid==val('term')))
+   .map(a=>slotOf(a.subjectid)).filter(Boolean);
+  rows=rows.filter(s=>!mySlots.includes(slotOf(s.subjectid)));
+ }
+ if(isSenior()&&val('grade')&&val('stream')){
+  let b=seniorBreakdown(val('grade'),val('stream'));
+  if(b.compulsory>=23)rows=rows.filter(s=>slotOf(s.subjectid));
+ }
+ rows.sort((a,b)=>a.subjectname.localeCompare(b.subjectname));
+ fill('subject',rows,'subjectid',r=>r.subjectname+' ('+levelName(r.levelid)+')');
+ updateState();
+}
+function updateState(){
+ $('subject').disabled=!canEdit()||!(val('teacher')&&val('year')&&val('term')&&val('grade')&&val('stream'));
+ if($('subject').disabled)$('subject').value='';
+ $('btnAllocate').disabled=!canEdit()||allocating||!(val('teacher')&&(isPrimary()||val('department'))&&val('subject')&&val('grade')&&val('stream')&&val('year')&&val('term'));
+ $('btnClassTeacher').disabled=!canEdit()||!(val('teacher')&&val('grade')&&val('stream')&&val('year')&&val('term'));
+ checkRemove();
+}
+function teacherSelected(){
+ allocPage=0;let t=teacher();if(!t){renderAllocs();updateState();return}
+ $('grade').disabled=false;$('stream').disabled=!val('grade');
+ if(isPrimary()){$('department').value=allDept();$('department').disabled=true;
+  $('btnChangeDept').disabled=true;$('btnChangeDept').textContent='ALL - Locked'}
+ else{$('department').value=t.departmentid||'';$('department').disabled=!canEdit()||!!t.departmentid;
+  $('btnChangeDept').disabled=!canEdit();$('btnChangeDept').textContent='Change / ALL'}
+ loadSubjects();renderAllocs();refreshLoad();updateState();
+}
+function changeDept(){
+ if(!canEdit())return alert('Only DOS can change department.');
+ if(isPrimary()){alert('Primary is always ALL.');return}
+ $('department').disabled=false;$('department').focus();
+ alert('Department unlocked. You can now pick ALL or another Department.');
+}
+async function allocate(){
+ if(!canEdit())return alert('Only DOS can allocate subjects.');
+ if(allocating)return;allocating=true;
+ let btn=$('btnAllocate');btn.disabled=true;btn.textContent='CHECKING, PLEASE WAIT...';
+ try{
+  let fresh=await db.from('subjectteachers').select('subjectteacherid')
+   .eq('subjectid',val('subject')).eq('gradeid',val('grade')).eq('streamid',val('stream'))
+   .eq('academicyearid',val('year')).eq('termid',val('term'))
+   .eq('isactive',true).eq('isdeleted',false).limit(1);
+  if(fresh.error){alert(fresh.error.message);return}
+  if(fresh.data&&fresh.data.length){
+   alert('BLOCKED: This Subject is already allocated to this Grade + Stream for this Year + Term.');
+   await loadAllocs();loadSubjects();return;
+  }
+  await loadAllocs();
+  let cur=streamTotal(val('grade'),val('stream')),eff=effectiveLessons(val('subject'));
+  if(isSenior()){
+   let b=seniorBreakdown(val('grade'),val('stream'));
+   if(!slotOf(val('subject'))&&b.compulsory+eff>23){
+    alert('BLOCKED: Compulsory maximum is 23 lessons.\nCurrent compulsory '+b.compulsory+', adding '+eff+' makes '+(b.compulsory+eff)+'.');
+    return;
+   }
+   if(slotOf(val('subject'))&&b.elective+eff>15){
+    alert('BLOCKED: Electives maximum is 15 lessons.\nCurrent electives '+b.elective+', adding '+eff+' makes '+(b.elective+eff)+'.');
+    return;
+   }
+  }
+  if(cur+eff>cap()){
+   alert('BLOCKED: This stream is already at '+cur+'/'+cap()+'.\nAdding '+nameOf(subjects,'subjectid',val('subject'),'subjectname')+' ('+eff+' effective lessons) would make it '+(cur+eff)+'/'+cap()+'.');
+   return;
+  }
+  btn.textContent='ALLOCATING, PLEASE WAIT...';
+  let r=await db.from('subjectteachers').insert({teacherid:val('teacher'),subjectid:val('subject'),
+   gradeid:val('grade'),streamid:val('stream'),academicyearid:val('year'),termid:val('term'),
+   pathwayid:stream().pathwayid||null,isactive:true,isdeleted:false}).select();
+  if(r.error){
+   if(r.error.code=='23505')alert('BLOCKED: Already allocated. Duplicate not saved.');
+   else alert(r.error.message);
+   await loadAllocs();loadSubjects();return;
+  }
+  alert('Allocated successfully.');$('subject').value='';$('lessons').value='';
+  await loadAllocs();loadSubjects();
+ }finally{allocating=false;btn.textContent='Allocate';updateState()}
+}
+async function removeSelected(){
+ if(!canEdit())return alert('Only DOS can remove allocations.');
+ let ids=[...document.querySelectorAll('.sel:checked')].map(x=>+x.value);
+ if(!ids.length)return;if(!confirm('Remove '+ids.length+' allocation(s)?'))return;
+ let btn=$('btnRemove');btn.disabled=true;btn.textContent='REMOVING, PLEASE WAIT...';
+ try{
+  let r=await db.from('subjectteachers').update({isactive:false,isdeleted:true}).in('subjectteacherid',ids);
+  if(r.error){alert(r.error.message);return}
+  alert(ids.length+' allocation(s) removed.');await loadAllocs();loadSubjects();
+ }finally{btn.textContent='Remove Selected';checkRemove()}
+}
+function openPrint(title,html){$('printTitle').textContent=title;$('printFrame').srcdoc=html;$('printModal').style.display='block'}
+function closePrint(){$('printModal').style.display='none';$('printFrame').srcdoc=''}
+function doPrint(){let f=$('printFrame');f.focus();setTimeout(()=>f.contentWindow.print(),300)}
+async function printAllocations(){
+ if(printBusy)return;printBusy=true;
+ let btn=$('btnPrintAlloc');btn.disabled=true;btn.textContent='EXPORTING, PLEASE WAIT...';
+ try{
+  await loadAllocs();
+  let rows=filteredAllocs().sort((a,b)=>
+   String(nameOf(teachers,'teacherid',a.teacherid,'teachername')).localeCompare(nameOf(teachers,'teacherid',b.teacherid,'teachername'))
+   ||a.gradeid-b.gradeid
+   ||String(nameOf(streams,'streamid',a.streamid,'streamname')).localeCompare(nameOf(streams,'streamid',b.streamid,'streamname'))
+   ||String(nameOf(subjects,'subjectid',a.subjectid,'subjectname')).localeCompare(nameOf(subjects,'subjectid',b.subjectid,'subjectname')));
+  if(!rows.length){alert('No allocations to print. Select a teacher or tick Show All Teachers.');return}
+  let scope=[sectionNames[mySection()],selText('year'),selText('term'),$('showAll').checked?'All Teachers':selText('teacher')].filter(Boolean).join('  |  ');
+  let totalLessons=rows.reduce((s,a)=>s+lessonsOf(a.subjectid),0);
+  let body=rows.map((a,i)=>{
+   let t=teachers.find(x=>x.teacherid==a.teacherid)||{};
+   let path=a.pathwayid?nameOf(pathways,'pathwayid',a.pathwayid,'pathwayname'):'';
+   return `<tr><td>${i+1}</td><td>${esc(t.teachername||'')}</td><td>${esc(t.tscno||'')}</td><td>${esc(nameOf(subjects,'subjectid',a.subjectid,'subjectname'))}</td><td>${esc(nameOf(grades,'gradeid',a.gradeid,'gradename'))}</td><td>${esc(nameOf(streams,'streamid',a.streamid,'streamname'))}</td><td>${esc(path)}</td><td>${lessonsOf(a.subjectid)}</td></tr>`;
+  }).join('');
+  openPrint('Teacher Allocations',`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>BANATI Teacher Allocations</title><style>
+  @page{size:A4 landscape;margin:10mm}
+  *{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#17233b;margin:0}
+  .head{text-align:center;border-bottom:3px solid #0f2a5c;padding-bottom:8px;margin-bottom:10px}
+  h1{margin:0;font-size:22px;color:#0f2a5c}h2{margin:3px 0;font-size:15px}.scope{font-weight:bold}.meta{font-size:11px}
+  table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:12px}
+  thead{display:table-header-group}th{background:#0f2a5c;color:#fff;padding:8px 6px;text-align:left}
+  td{padding:7px 6px;border:1px solid #c9d2e3;word-wrap:break-word}tr{page-break-inside:avoid}
+  tbody tr:nth-child(even){background:#f4f6fb}.foot{margin-top:10px;font-weight:bold}
+  </style></head><body><div class="head"><h1>BANATI</h1><h2>TEACHER SUBJECT ALLOCATIONS</h2>
+  <div class="scope">${esc(scope)}</div>
+  <div class="meta">Date: ${new Date().toLocaleDateString('en-GB')} | Total Allocations: ${rows.length} | Total Lessons: ${totalLessons}</div></div>
+  <table><thead><tr><th>No.</th><th>Teacher Name</th><th>TSC Number</th><th>Subject</th><th>Grade</th><th>Stream</th><th>Pathway</th><th>Lessons</th></tr></thead>
+  <tbody>${body}</tbody></table>
+  <div class="foot">Total Allocations: ${rows.length} &nbsp;&nbsp; Total Lessons: ${totalLessons}</div>
+  </body></html>`);
+ }catch(e){alert('PRINT FAILED. Check network and retry.\n\n'+(e.message||e))}
+ finally{printBusy=false;renderAllocs()}
+}
+$('search').oninput=loadTeachers;
+$('teacher').onchange=teacherSelected;
+$('department').onchange=()=>{loadSubjects();updateState()};
+$('year').onchange=()=>{allocPage=0;fill('term',terms.filter(x=>x.academicyearid==val('year')&&x.isactive!==false)
+ .sort((a,b)=>(a.termnumber||0)-(b.termnumber||0)),'termid','termname');
+ $('term').value='';loadAllocs();loadSubjects();renderClassTeachers();updateState()};
+$('term').onchange=()=>{allocPage=0;loadAllocs();loadSubjects();renderClassTeachers();updateState()};
+$('grade').onchange=()=>{$('stream').value='';loadStreams();loadSubjects();renderAllocs();refreshTotals();updateState()};
+$('stream').onchange=()=>{refreshPathway();loadSubjects();renderAllocs();refreshTotals();updateState()};
+$('subject').onchange=()=>{$('lessons').value=val('subject')?lessonsOf(val('subject')):'';updateState()};
+$('showAll').onchange=()=>{allocPage=0;renderAllocs()};
+loadBase();
+</script></body></html>

@@ -1,0 +1,1075 @@
+﻿<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Banati - Academic Reports</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box;font-family:Arial,sans-serif}body{margin:0;background:#f4f6fb;color:#17233b}
+header{background:#0f2a5c;color:#fff;padding:16px 20px;display:flex;justify-content:space-between}
+header a{color:#fff;text-decoration:none}
+main{max-width:1280px;margin:auto;padding:20px}
+.card{background:#fff;border-radius:16px;padding:20px;box-shadow:0 2px 10px rgba(0,0,0,.06)}
+.schoolCard{background:linear-gradient(135deg,#08265c,#0b3b82);color:#fff;border-radius:16px;padding:18px 22px;margin-bottom:16px;display:flex;align-items:center;gap:18px}
+.schoolCard img{width:72px;height:72px;object-fit:contain;background:#fff;border-radius:12px;padding:5px;display:none}
+.schoolInfo{flex:1}.schoolCard h2{margin:0;font-size:26px}
+.motto{color:#bfdbfe;font-style:italic;margin-top:4px}
+.schoolMeta{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.schoolMeta span{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.22);padding:6px 11px;border-radius:20px;font-size:13px;font-weight:bold}
+@media(max-width:700px){.schoolCard{flex-direction:column;text-align:center}.schoolMeta{justify-content:center}.schoolCard h2{font-size:22px}}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px}
+label{display:block;margin:12px 0 5px;font-weight:bold;font-size:14px}
+input,select{width:100%;padding:11px;border:1px solid #d0d7e6;border-radius:8px}
+select:disabled{background:#eef2f8;color:#17233b;font-weight:bold}
+.buttons{margin-top:20px;display:flex;gap:10px;flex-wrap:wrap}
+button{padding:12px 16px;border:0;border-radius:8px;cursor:pointer;background:#e8edf7}
+button:disabled{opacity:.45;cursor:not-allowed}
+.save{background:#159947;color:#fff}.exit{background:#d92d20;color:#fff}
+.printready{background:#159947!important;color:#fff!important;font-weight:bold}
+.req{color:red}
+.reportGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin:18px 0}
+.reportCard{border:2px solid #d0d7e6;background:#fff;border-radius:14px;padding:16px;cursor:pointer;text-align:left;transition:.2s}
+.reportCard:hover{border-color:#0f2a5c;transform:translateY(-2px)}
+.reportCard .icon{font-size:26px;display:block;margin-bottom:8px}
+.reportCard b{display:block;color:#0f2a5c;font-size:15px;margin-bottom:5px}
+.reportCard span{font-size:12px;color:#5b6b87;line-height:1.4}
+.reportCard .state{display:block;margin-top:10px;font-weight:bold;font-size:11px;color:#8492ad}
+.reportCard.selected{border-color:#0f2a5c;background:#eaf0fb;box-shadow:0 4px 14px rgba(15,42,92,.15)}
+.reportCard.exporting{border-color:#159947;background:#159947;color:#fff;opacity:1!important}
+.reportCard.exporting b,.reportCard.exporting span,.reportCard.exporting .state{color:#fff}
+.reportCard.done{border-color:#159947;background:#e8f7ee}
+.reportCard.done .state{color:#159947}
+.reportCard.error{border-color:#d92d20;background:#fff1f0}
+.reportCard.error .state{color:#d92d20}
+#filters{display:none;border-top:1px solid #e3e8f2;margin-top:8px;padding-top:8px}
+#loadMsg{display:none;color:#159947;font-weight:bold;margin:10px 0}
+#roleMsg,#pubMsg{padding:12px;border-radius:8px;margin-bottom:12px;font-weight:bold}
+#roleMsg{background:#eff6ff}
+#pubMsg{display:none;background:#fef3c7;color:#92400e}
+#pubMsg.published{background:#dcfce7;color:#166534}
+#pubMsg.unlocked{background:#ffedd5;color:#9a3412}
+#pubMsg.unknown{background:#fee2e2;color:#991b1b}
+</style></head><body>
+
+<header><b>BANATI</b><a href="dashboard.html">&lt; Back to Dashboard</a></header>
+<main>
+<div class="schoolCard"><img id="schoolLogo" alt="School Logo">
+<div class="schoolInfo"><h2 id="schoolName">School</h2>
+<div class="motto" id="schoolMotto"></div>
+<div class="schoolMeta">
+<span id="schoolType" style="display:none"></span>
+<span id="schoolEmail" style="display:none"></span>
+<span id="schoolSubscription" style="display:none"></span>
+<span id="schoolSection" style="display:none"></span>
+</div></div></div>
+
+<div id="roleMsg">Checking access...</div>
+<div id="pubMsg"></div>
+
+<div class="card">
+<h2>ACADEMIC REPORTS</h2>
+<p>Select a report, then choose Academic Year, Term, Level, Grade, Pathway, Stream, Exam and Subject where required.</p>
+<div class="reportGrid" id="reportGrid"></div>
+
+<div id="filters">
+<div class="grid">
+<div><label>Academic Year <span class="req">*</span></label><select id="academicyear"></select></div>
+<div><label>Term</label><select id="term"></select></div>
+<div><label>Level <span class="req">*</span></label><select id="level"></select></div>
+<div><label>Grade <span class="req">*</span></label><select id="grade"></select></div>
+<div><label>Pathway</label><select id="pathway" disabled></select></div>
+<div><label>Stream</label><select id="stream"></select></div>
+<div><label>Exam <span class="req">*</span></label><select id="exam"></select></div>
+<div><label>Subject</label><select id="subject"><option value="">All Subjects</option></select></div>
+</div>
+<div class="buttons">
+<button id="btnGenerate" onclick="generate()" disabled>GENERATE REPORT</button>
+<button onclick="clearFilters()">CLEAR FILTERS</button>
+<button class="exit" onclick="exitForm()">EXIT</button>
+</div>
+<div id="loadMsg">Exporting report please wait...</div>
+</div>
+</div>
+
+<div id="printModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99;padding:10px">
+<div style="background:#fff;height:100%;border-radius:12px;display:flex;flex-direction:column;overflow:hidden">
+<div style="display:flex;gap:10px;align-items:center;padding:10px;background:#0f2a5c;color:#fff">
+<b id="printTitle" style="flex:1">Print Preview</b>
+<button onclick="doPrint()" style="background:#159947;color:#fff">PRINT / SAVE PDF</button>
+<button onclick="closePrint()">CLOSE</button></div>
+<iframe id="printFrame" style="flex:1;width:100%;border:0;background:#fff"></iframe>
+</div></div>
+</main>
+
+<script>
+const SUPABASE_URL="https://qtzmstwfvmglttnlxolu.supabase.co";
+const SUPABASE_ANON_KEY="sb_publishable_0tyt37Aj_woa9DlFNkB6YA_-l74ZuJI";
+const db=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+const $=id=>document.getElementById(id);
+const sectionNames={1:'Primary',2:'Junior',3:'Senior'};
+let currentUser=null,currentSchool=null;
+try{currentUser=JSON.parse(localStorage.getItem('banatiUser')||'null')}catch(e){}
+try{currentSchool=JSON.parse(localStorage.getItem('banatiSchool')||'null')}catch(e){}
+
+const headRoles=['Super Admin','Head of Institution','Chief Principal','Principal','Senior Headteacher','Headteacher'];
+const deputyRoles=['Deputy Principal Academics','Deputy Principal Administration','Deputy Headteacher'];
+const dosRoles=['Director of Studies','Deputy Director of Studies'];
+let myAllocations=[],myClasses=[],hasDOS=false;
+let publication=null,pubStatus='draft',pubError='';
+
+function mySchoolId(){return currentUser.schoolid}
+function mySection(){return +currentUser.section}
+function isDOS(){return dosRoles.includes(currentUser.role)}
+function isDeputy(){return deputyRoles.includes(currentUser.role)}
+function isSeniorTeacher(){return currentUser.role==='Senior Teacher'}
+function isFallback(){return (isSeniorTeacher()||isDeputy())&&!hasDOS}
+function canViewAll(){
+ return currentUser.type!=='teacher'&&(
+  headRoles.includes(currentUser.role)||
+  isDeputy()||isDOS()||isSeniorTeacher());
+}
+function myGradeIds(){
+ return [...new Set([...myClasses,...myAllocations].map(x=>x.gradeid))];
+}
+function isClassStream(){
+ return myClasses.some(c=>
+  c.gradeid==$('grade').value&&
+  (!$('stream').value||c.streamid==$('stream').value)&&
+  c.academicyearid==$('academicyear').value&&
+  (!$('term').value||c.termid==$('term').value));
+}
+function allocatedHere(){
+ return myAllocations.filter(a=>
+  a.gradeid==$('grade').value&&
+  (!$('stream').value||a.streamid==$('stream').value)&&
+  a.academicyearid==$('academicyear').value&&
+  (!$('term').value||a.termid==$('term').value));
+}
+function subjectOnlyMode(){return !canViewAll()&&!isClassStream()}
+const subjectReports=[
+ 'Export Individual subjects Performance',
+ 'Grades Distribution Per Grade and Subject',
+ 'Subject Performance'];
+
+async function loadAccess(){
+ let admins=await q(db.from('headsofinstitutions').select('*')
+  .eq('schoolid',mySchoolId()).eq('section',mySection())
+  .eq('isactive',true).eq('canlogin',true));
+ let today=new Date().toISOString().slice(0,10);
+ hasDOS=admins.filter(x=>!x.dateleft||x.dateleft>=today)
+  .some(x=>x.role==='Director of Studies'||x.title==='Director of Studies');
+
+ if(currentUser.teacherid){
+  let r=await Promise.all([
+   db.from('subjectteachers').select('*')
+    .eq('teacherid',currentUser.teacherid)
+    .eq('isactive',true).eq('isdeleted',false),
+   db.from('classteachers').select('*')
+    .eq('schoolid',mySchoolId()).eq('section',mySection())
+    .eq('teacherid',currentUser.teacherid)
+    .eq('isactive',true).eq('isdeleted',false)]);
+  myAllocations=r[0].data||[];
+  myClasses=r[1].data||[];
+ }
+
+ let mode=canViewAll()
+  ?(isFallback()
+    ?'No active DOS: section reports with acting DOS rights'
+    :'Section reports')
+  :myClasses.length
+   ?'Own class reports; own allocated subject reports in other streams'
+   :'Own allocated subject reports only';
+
+ $('roleMsg').textContent=
+  (currentUser.name||'')+' - '+(currentUser.role||'')+' - '+
+  sectionNames[mySection()]+' Section - '+mode;
+ drawReports();
+}
+function allowedReports(){
+ return REPORTS.filter(r=>
+  canViewAll()||myClasses.length||subjectReports.includes(r[0]));
+}
+async function loadPublication(examid,gradeid){
+ publication=null;pubStatus='draft';pubError='';
+ examid=examid||$('exam').value;
+ gradeid=gradeid||$('grade').value;
+ let el=$('pubMsg');
+
+ if(!examid||!gradeid){
+  el.style.display='none';refreshButtons();return pubStatus;
+ }
+
+ let r=await db.from('result_publications').select('*')
+  .eq('schoolid',mySchoolId())
+  .eq('examid',examid).eq('gradeid',gradeid).limit(1);
+
+ if(r.error){
+  pubStatus='unknown';pubError=r.error.message;
+ }else if(r.data&&r.data.length){
+  publication=r.data[0];
+  pubStatus=publication.status||'draft';
+  if(pubStatus==='unlocked'&&
+    (!publication.unlockexpiresat||
+     new Date(publication.unlockexpiresat)<=new Date()))
+   pubStatus='published';
+ }
+
+ el.style.display='block';el.className=pubStatus;
+ el.textContent=
+  pubStatus==='published'
+   ?'✅ RESULTS PUBLISHED: Final report.'
+  :pubStatus==='unlocked'
+   ?'🔓 RESULTS UNLOCKED until '+
+     new Date(publication.unlockexpiresat).toLocaleString()+
+     ': Report is not final.'
+  :pubStatus==='unknown'
+   ?'🔒 PUBLICATION CHECK FAILED: '+pubError
+   :'📝 DRAFT RESULTS: Not published. Internal use only.';
+
+ refreshButtons();
+ return pubStatus;
+}
+async function loadSubjectOptions(){
+ let old=$('subject').value;
+ $('subject').innerHTML='<option value="">All Subjects</option>';
+ if(!($('level').value&&$('grade').value))return;
+
+ let subs=await q(db.from('subjects').select('*')
+  .eq('levelid',$('level').value)
+  .eq('isdeleted',false).order('subjectname'));
+ subs=subs.filter(x=>!x.istimetableonly);
+
+ if(subjectOnlyMode()){
+  let ids=new Set(allocatedHere().map(a=>a.subjectid));
+  subs=subs.filter(x=>ids.has(x.subjectid));
+  $('subject').innerHTML='<option value="">Select Subject</option>';
+ }
+
+ $('subject').innerHTML+=subs.map(x=>
+  `<option value="${x.subjectid}">${esc(x.subjectname)}</option>`).join('');
+
+ if([...$('subject').options].some(o=>o.value==old))
+  $('subject').value=old;
+}
+
+function showTag(id,text){
+ let e=$(id);
+ if(text){e.textContent=text;e.style.display='inline-block'}
+ else e.style.display='none';
+}
+function displaySchool(s){
+ if(!s)return;
+ $('schoolName').textContent=s.schoolname||'School';
+ $('schoolMotto').textContent=s.motto||'';
+ showTag('schoolType',s.schooltype);
+ showTag('schoolEmail',s.email?'✉️ '+s.email:'');
+ showTag('schoolSubscription',
+  s.subscriptionstatus?'Subscription: '+s.subscriptionstatus:'');
+ showTag('schoolSection',sectionNames[mySection()]+' Section');
+ if(s.logourl){
+  $('schoolLogo').src=s.logourl;
+  $('schoolLogo').style.display='block';
+ }
+}
+function loadSchool(){
+ displaySchool(currentSchool);
+ db.from('schools').select('*').eq('schoolid',mySchoolId()).single()
+ .then(r=>{
+  if(!r.error&&r.data){
+   currentSchool=r.data;
+   localStorage.setItem('banatiSchool',JSON.stringify(r.data));
+   displaySchool(r.data);
+  }
+ });
+}
+
+const REPORTS=[
+['Export Learners Assessment Report','🎓','Individual learner report forms with subject scores, grades, mean and positions.'],
+['Export Individual subjects Performance','📚','Learners ranked separately in every subject, with subject mean.'],
+['Grades Distribution Per Learner','🧮','Count of EE1 to BE2 grades obtained by each learner.'],
+['Generate Merit List','🏆','Broadsheet with subject grades, options, mean score and positions.'],
+['Grades Distribution Per Grade and Subject','📊','Grade distribution for the whole grade and for each subject.'],
+['Most improved Learners','📈','Learners ranked by improvement from the previous exam.'],
+['Streams Performance','🏫','Stream entries, mean, grade and stream chart.'],
+['Subject Performance','📖','Subject entries, mean, grade, teacher and subject chart.']];
+
+let selectedReport='',printBusy=false;
+let levels=[],years=[],pathwaysAll=[],grades=[],streams=[],exams=[],allYearExams=[],grading=[];
+const GRADES=['EE1','EE2','ME1','ME2','AE1','AE2','BE1','BE2'];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+const fmt=v=>v==null||isNaN(v)?'':(Math.round(v*10)/10).toFixed(1);
+function selText(id){let e=$(id);return e.value?e.selectedOptions[0].text:''}
+async function q(p){let r=await p;if(r.error)throw r.error;return r.data||[]}
+function fill(id,rows,val,txt,all){
+ $(id).innerHTML=(all?'<option value="">All Streams</option>':'<option value="">Select</option>')+
+ rows.map(r=>`<option value="${r[val]}">${esc(r[txt])}</option>`).join('');
+}
+function hasPathway(){
+ let l=levels.find(x=>x.levelid==$('level').value);
+ return !!(l&&l.haspathway);
+}
+function refreshButtons(){
+ let ready=selectedReport&&$('academicyear').value&&$('level').value&&
+  $('grade').value&&$('exam').value&&(!hasPathway()||$('pathway').value);
+ if(subjectOnlyMode()&&!$('subject').value)ready=false;
+ if(pubStatus==='unknown'&&!canViewAll())ready=false;
+ $('btnGenerate').disabled=printBusy||!ready;
+ $('btnGenerate').className=ready&&!printBusy?'printready':'';
+}
+function setBusy(busy,btn,label){
+ document.querySelectorAll('button').forEach(b=>b.disabled=busy);
+ if(busy){
+  btn.dataset.old=btn.textContent;
+  btn.textContent=label;btn.disabled=true;
+ }else{
+  if(btn.dataset.old)btn.textContent=btn.dataset.old;
+  refreshButtons();
+ }
+}
+function exitForm(){location.href='dashboard.html'}
+function drawReports(){
+ $('reportGrid').innerHTML=allowedReports().map(r=>`
+ <button type="button" class="reportCard" data-report="${esc(r[0])}" onclick="selectReport(this)">
+ <span class="icon">${r[1]}</span><b>${esc(r[0])}</b><span>${esc(r[2])}</span>
+ <span class="state">CLICK TO SELECT</span></button>`).join('');
+}
+function selectReport(card){
+ if(printBusy)return;
+ document.querySelectorAll('.reportCard').forEach(c=>{
+  c.classList.remove('selected','exporting','error');
+  if(!c.classList.contains('done'))
+   c.querySelector('.state').textContent='CLICK TO SELECT';
+ });
+ card.classList.add('selected');
+ card.querySelector('.state').textContent='SELECTED';
+ selectedReport=card.dataset.report;
+ $('filters').style.display='block';
+ refreshButtons();
+ $('filters').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function setCardState(state,text){
+ let card=document.querySelector(
+  `.reportCard[data-report="${CSS.escape(selectedReport)}"]`);
+ if(!card)return;
+ card.classList.remove('exporting','done','error');
+ if(state)card.classList.add(state);
+ card.querySelector('.state').textContent=text;
+}
+function clearFilters(){
+ ['term','level','grade','pathway','stream','exam','subject']
+  .forEach(id=>$(id).value='');
+ fill('grade',[],'gradeid','gradename');
+ fill('stream',[],'streamid','streamname',true);
+ fill('exam',[],'examid','examname');
+ $('subject').innerHTML='<option value="">All Subjects</option>';
+ $('pathway').disabled=true;
+ publication=null;pubStatus='draft';
+ $('pubMsg').style.display='none';
+ refreshButtons();
+}
+
+async function loadBase(){
+ if(!currentUser||!currentUser.schoolid||!currentUser.section){
+  location.href='login.html';return;
+ }
+ loadSchool();
+ try{
+  await loadAccess();
+  let [y,l,p,gd]=await Promise.all([
+   db.from('academicyears').select('*').order('yearname',{ascending:false}),
+   db.from('levels').select('*').eq('sectionorder',mySection()).order('levelid'),
+   db.from('pathways').select('*').order('pathwayname'),
+   db.from('gradingsystem').select('*').order('minscore',{ascending:false})
+  ]);
+  years=y.data||[];levels=l.data||[];
+  pathwaysAll=p.data||[];grading=gd.data||[];
+  fill('academicyear',years,'academicyearid','yearname');
+  fill('level',levels,'levelid','levelname');
+  fill('pathway',pathwaysAll,'pathwayid','pathwayname');
+  fill('grade',[],'gradeid','gradename');
+  fill('stream',[],'streamid','streamname',true);
+  fill('exam',[],'examid','examname');
+  let active=years.find(x=>x.isactive);
+  if(active)$('academicyear').value=active.academicyearid;
+  await loadTerms();
+ }catch(e){alert(e.message)}
+ refreshButtons();
+}
+async function loadTerms(){
+ fill('term',[],'termid','termname');
+ if($('academicyear').value){
+  let terms=await q(db.from('terms').select('*')
+   .eq('academicyearid',$('academicyear').value).order('termnumber'));
+  fill('term',terms,'termid','termname');
+  let t=terms.find(x=>x.isactive);
+  if(t)$('term').value=t.termid;
+ }
+ await loadExams();
+ await loadSubjectOptions();
+}
+async function loadExams(){
+ fill('exam',[],'examid','examname');
+ exams=[];allYearExams=[];
+ publication=null;pubStatus='draft';
+ $('pubMsg').style.display='none';
+ if($('academicyear').value){
+  allYearExams=await q(db.from('exams').select('*')
+   .eq('academicyearid',$('academicyear').value)
+   .eq('isdeleted',false)
+   .order('termid').order('examdate').order('examname'));
+  exams=allYearExams.filter(e=>
+   (!$('term').value||e.termid==$('term').value)&&
+   (!$('level').value||e.levelid==$('level').value)&&
+   (!$('grade').value||e.gradeid==$('grade').value));
+  fill('exam',exams,'examid','examname');
+ }
+ refreshButtons();
+}
+async function loadStreams(fromPathway){
+ let query=db.from('streams').select('*')
+  .eq('gradeid',$('grade').value)
+  .eq('isdeleted',false).order('streamname');
+ if(hasPathway())query=query.eq('pathwayid',$('pathway').value);
+ streams=await q(query);
+
+ if(!canViewAll()){
+  let ids=new Set([...myClasses,...myAllocations]
+   .filter(x=>x.gradeid==$('grade').value)
+   .map(x=>x.streamid));
+  streams=streams.filter(x=>ids.has(x.streamid));
+ }
+
+ fill('stream',streams,'streamid','streamname',true);
+ $('stream').disabled=false;
+ if(fromPathway&&streams.length===0)
+  alert('No Stream set for this Pathway yet.');
+ if(streams.length===1){
+  $('stream').value=streams[0].streamid;
+  if(hasPathway())$('stream').disabled=true;
+ }
+ await loadSubjectOptions();
+ refreshButtons();
+}
+$('academicyear').onchange=loadTerms;
+$('term').onchange=async()=>{
+ await loadExams();
+ await loadSubjectOptions();
+};
+$('level').onchange=async()=>{
+ fill('grade',[],'gradeid','gradename');
+ fill('stream',[],'streamid','streamname',true);
+ streams=[];
+ $('pathway').value='';
+ $('pathway').disabled=!hasPathway();
+ $('subject').innerHTML='<option value="">All Subjects</option>';
+ if($('level').value){
+  grades=await q(db.from('grades').select('*')
+   .eq('levelid',$('level').value).order('gradeid'));
+  if(!canViewAll())
+   grades=grades.filter(g=>myGradeIds().includes(g.gradeid));
+  fill('grade',grades,'gradeid','gradename');
+ }
+ await loadExams();
+};
+$('grade').onchange=async()=>{
+ $('pathway').value='';
+ fill('stream',[],'streamid','streamname',true);
+ streams=[];
+ if(hasPathway()){
+  $('stream').disabled=true;
+  $('pathway').focus();
+ }else if($('grade').value){
+  $('stream').disabled=false;
+  await loadStreams();
+ }
+ await loadExams();
+ await loadSubjectOptions();
+};
+$('pathway').onchange=async()=>{
+ await loadStreams(true);
+ refreshButtons();
+};
+$('stream').onfocus=()=>{
+ if(hasPathway()&&!$('pathway').value)
+  alert('Pick Pathway first, then pick Stream.');
+};
+$('stream').onchange=async()=>{
+ await loadSubjectOptions();
+ refreshButtons();
+};
+$('exam').onchange=async()=>{
+ await loadPublication();
+ refreshButtons();
+};
+$('subject').onchange=refreshButtons;
+
+function gradeOf(score,levelid){
+ if(score==null)return null;
+ return grading
+  .filter(g=>g.levelid==null||g.levelid==0||g.levelid==levelid)
+  .find(g=>score>=+g.minscore&&score<=+g.maxscore)||null;
+}
+function isEnd(e){
+ return !!(e.isendterm||/end/i.test(e.examname||''));
+}
+async function fetchMarks(examIds,enrollIds){
+ let out=[];
+ for(let i=0;i<enrollIds.length;i+=200){
+  out.push(...await q(db.from('marks').select('*')
+   .in('examid',examIds)
+   .in('enrollmentid',enrollIds.slice(i,i+200))));
+ }
+ return out;
+}
+async function checkTermMode(selected,grade,levelid,enrollIds){
+ let same=allYearExams.filter(e=>
+  e.gradeid==grade.gradeid&&e.levelid==levelid);
+ let mode='single',list=[selected];
+
+ if(selected.isreportonly||!selected.termid){
+  mode='year';
+  list=same.filter(e=>isEnd(e)&&[1,2,3].includes(+e.termid));
+ }else if(isEnd(selected)){
+  mode='term';
+  list=same.filter(e=>e.termid==selected.termid);
+ }
+
+ if(mode!=='single'&&list.length){
+  let marks=await fetchMarks(list.map(e=>e.examid),enrollIds);
+  let withMarks=new Set(marks.map(m=>m.examid));
+  let used=list.filter(e=>withMarks.has(e.examid));
+
+  if(used.length)list=used;
+  else if(mode==='year'){
+   list=same.filter(e=>[1,2,3].includes(+e.termid));
+   marks=await fetchMarks(list.map(e=>e.examid),enrollIds);
+   withMarks=new Set(marks.map(m=>m.examid));
+   used=list.filter(e=>withMarks.has(e.examid));
+   list=used.length?used:[selected];
+  }else list=[selected];
+ }
+ return{mode,exams:list.length?list:[selected]};
+}
+async function build(selectedOverride){
+ if(!($('academicyear').value&&$('level').value&&
+      $('grade').value&&$('exam').value))
+  throw new Error('Select Academic Year, Level, Grade and Exam');
+ if(hasPathway()&&!$('pathway').value)
+  throw new Error('Select Pathway. Required for Senior.');
+
+ let grade=grades.find(g=>g.gradeid==$('grade').value);
+ if(!grade)throw new Error('Selected grade not found');
+
+ if(!canViewAll()&&!myGradeIds().includes(grade.gradeid))
+  throw new Error('BLOCKED: This grade is not allocated to you.');
+
+ if(subjectOnlyMode()){
+  if(!subjectReports.includes(selectedReport))
+   throw new Error(
+    'BLOCKED: Subject teachers can generate only own subject reports. '+
+    'Class teachers can generate full reports for own class stream.');
+  if(!$('subject').value||
+     !allocatedHere().some(a=>a.subjectid==$('subject').value))
+   throw new Error(
+    'BLOCKED: Select your allocated subject for this grade/stream.');
+ }
+
+ let levelid=+$('level').value;
+ let selected=selectedOverride||
+  allYearExams.find(e=>e.examid==$('exam').value);
+ if(!selected)throw new Error('Selected exam not found');
+
+ let enrollQ=db.from('enrollments').select('*')
+  .eq('schoolid',mySchoolId())
+  .eq('academicyearid',$('academicyear').value)
+  .eq('levelid',levelid)
+  .eq('gradeid',grade.gradeid)
+  .eq('isactive',true);
+ if(hasPathway())enrollQ=enrollQ.eq('pathwayid',$('pathway').value);
+
+ let [enrollments,subjects,choices]=await Promise.all([
+  q(enrollQ),
+  q(db.from('subjects').select('*')
+    .eq('levelid',levelid)
+    .eq('isdeleted',false).order('subjectname')),
+  q(db.from('learnersubjects').select('*')
+    .eq('yearid',$('academicyear').value)
+    .eq('gradeid',grade.gradeid))
+ ]);
+ if(!enrollments.length)
+  throw new Error('No active learners found');
+
+ let enrollIds=enrollments.map(e=>e.enrollmentid);
+ let modeInfo=await checkTermMode(
+  selected,grade,levelid,enrollIds);
+ let usedExams=modeInfo.exams;
+
+ let learners=await q(db.from('learners')
+  .select('learnerid,admno,firstname,lastname,othernames')
+  .eq('schoolid',mySchoolId())
+  .in('learnerid',
+   [...new Set(enrollments.map(e=>e.learnerid))]));
+
+ let marks=await fetchMarks(
+  usedExams.map(e=>e.examid),enrollIds);
+
+ let lMap=new Map(learners.map(l=>[l.learnerid,l]));
+ let sMap=new Map(subjects.map(s=>[s.subjectid,s]));
+ let streamMap=new Map(streams.map(s=>[s.streamid,s.streamname]));
+ let choiceMap=new Map();
+
+ choices.forEach(c=>{
+  if(!choiceMap.has(c.learnerid))
+   choiceMap.set(c.learnerid,[]);
+  if(sMap.has(c.subjectid))
+   choiceMap.get(c.learnerid).push(sMap.get(c.subjectid));
+ });
+
+ let markMap=new Map();
+ marks.forEach(m=>{
+  if(m.score!==null&&m.score!==undefined)
+   markMap.set(
+    m.enrollmentid+'|'+m.subjectid+'|'+m.examid,+m.score);
+ });
+
+ let compulsory=subjects.filter(s=>s.iscompulsory);
+ let rows=enrollments.filter(e=>lMap.has(e.learnerid)).map(e=>{
+  let l=lMap.get(e.learnerid);
+  let optional=(choiceMap.get(e.learnerid)||[])
+   .filter(s=>!s.iscompulsory);
+  let my=[...compulsory,...optional];
+  let perExam={},scores={};
+
+  my.forEach(s=>{
+   perExam[s.subjectid]={};
+   let vals=[];
+   usedExams.forEach(x=>{
+    let v=markMap.get(
+     e.enrollmentid+'|'+s.subjectid+'|'+x.examid);
+    perExam[s.subjectid][x.examid]=v??null;
+    if(v!==undefined)vals.push(v);
+   });
+   scores[s.subjectid]=avg(vals);
+  });
+
+  let mean=avg(my.map(s=>scores[s.subjectid])
+   .filter(v=>v!==null));
+  let g=gradeOf(mean,levelid);
+
+  return{
+   enrollmentid:e.enrollmentid,
+   admno:l.admno||'',
+   name:[l.firstname,l.othernames,l.lastname]
+    .filter(Boolean).join(' '),
+   streamid:e.streamid,
+   stream:streamMap.get(e.streamid)||'',
+   subjects:my,compulsory,optional,scores,perExam,mean,
+   grade:g?g.gradename:'',
+   points:g?g.points:'',
+   remark:g?g.remark||'':''
+  };
+ });
+
+ rank(rows,'overall');
+ streams.forEach(s=>
+  rank(rows.filter(r=>r.streamid==s.streamid),'streamPos'));
+ rows.sort((a,b)=>
+  (b.mean??-1)-(a.mean??-1)||a.name.localeCompare(b.name));
+
+ let usedSubjects=subjects.filter(s=>
+  rows.some(r=>r.subjects.some(x=>x.subjectid==s.subjectid)));
+ if($('subject').value)
+  usedSubjects=usedSubjects.filter(
+   s=>s.subjectid==$('subject').value);
+
+ return{
+  grade,levelid,selected,mode:modeInfo.mode,
+  exams:usedExams,rows,subjects:usedSubjects
+ };
+}
+function rank(rows,key){
+ rows.forEach(r=>r[key]=r.mean==null?'':1+
+  rows.filter(x=>x.mean!=null&&x.mean>r.mean).length);
+}
+function visible(d){
+ let rows=d.rows;
+ if(!canViewAll()){
+  let ids=new Set(
+   isClassStream()
+    ?myClasses.filter(c=>c.gradeid==$('grade').value)
+      .map(c=>c.streamid)
+    :allocatedHere().map(a=>a.streamid));
+  rows=rows.filter(r=>ids.has(r.streamid));
+ }
+ return $('stream').value
+  ?rows.filter(r=>r.streamid==$('stream').value)
+  :rows;
+}
+function examDisplay(d){
+ if(d.mode==='year')
+  return 'YEAR AVERAGE ('+
+   d.exams.map(e=>e.examname).join(', ')+')';
+ if(d.mode==='term')
+  return d.selected.examname.toUpperCase()+
+   ' - (AVERAGE OF '+
+   d.exams.map(e=>e.examname).join(', ')+')';
+ return d.selected.examname.toUpperCase();
+}
+function head(d,title){
+ let s=currentSchool||{};
+ let name=s.schoolname||'BANATI',motto=s.motto||'';
+ let addr=s.address||s.schooladdress||'';
+ let phone=s.phone||s.tel||s.schoolphone||'';
+ let status=pubStatus==='published'
+  ?'PUBLISHED RESULTS'
+  :pubStatus==='unlocked'
+   ?'UNLOCKED RESULTS - NOT FINAL'
+   :'DRAFT RESULTS - NOT PUBLISHED';
+
+ return `<h2>${esc(String(name).toUpperCase())}</h2>
+ <h3>${esc(motto)}</h3>
+ <p>${esc(addr)}${phone?' | TEL: '+esc(phone):''}</p>
+ <h3 class="grey">${esc(selText('grade').toUpperCase())} -
+ ${esc(examDisplay(d))}${title?' - '+title:''}</h3>
+ <p><b>${status}</b></p>`;
+}
+function counts(vals,levelid){
+ let o=Object.fromEntries(GRADES.map(g=>[g,0]));
+ vals.forEach(v=>{
+  let g=gradeOf(v,levelid);
+  if(g&&o[g.gradename]!==undefined)o[g.gradename]++;
+ });
+ return o;
+}
+const distHead=first=>
+ `<tr><th class="l">${first}</th>${GRADES.map(g=>`<th>${g}</th>`).join('')}<th>TOTAL</th></tr>`;
+const distRow=(name,c)=>
+ `<tr><td class="l">${esc(name)}</td>${GRADES.map(g=>`<td>${c[g]}</td>`).join('')}
+ <td>${GRADES.reduce((a,g)=>a+c[g],0)}</td></tr>`;
+
+function reportAssessment(d){
+ return visible(d).map(r=>
+ `<div class="pagebreak">${head(d,'LEARNER ASSESSMENT REPORT')}
+ <p><b>${esc(r.name)}</b> | AdmNo: ${esc(r.admno)} |
+ Stream: ${esc(r.stream)} |
+ Year: ${esc(selText('academicyear'))} |
+ Term: ${esc(selText('term'))}</p>
+ <table><tr><th class="l">Subject</th>
+ ${d.exams.map(e=>`<th>${esc(e.examname)}</th>`).join('')}
+ <th>AVG</th><th>Grade</th><th>Points</th>
+ <th class="l">Remark</th></tr>
+ ${r.subjects.map(s=>{
+  let v=r.scores[s.subjectid],g=gradeOf(v,d.levelid);
+  return `<tr>
+  <td class="l">${esc(s.subjectname)}</td>
+  ${d.exams.map(e=>
+   `<td>${fmt(r.perExam[s.subjectid][e.examid])}</td>`).join('')}
+  <td>${fmt(v)}</td><td>${g?g.gradename:''}</td>
+  <td>${g?g.points:''}</td>
+  <td class="l">${g?esc(g.remark||''):''}</td></tr>`;
+ }).join('')}
+ </table>
+ <p><b>MeanScore: ${fmt(r.mean)} |
+ MeanGrade: ${esc(r.grade)} |
+ Overall Position: ${r.overall} |
+ Stream Position: ${r.streamPos}</b><br>
+ ${esc(r.remark)}</p></div>`).join('');
+}
+function reportIndividual(d){
+ let rows=visible(d);
+ return d.subjects.map(s=>{
+  let list=rows.filter(r=>
+   r.subjects.some(x=>x.subjectid==s.subjectid)&&
+   r.scores[s.subjectid]!=null)
+   .sort((a,b)=>b.scores[s.subjectid]-a.scores[s.subjectid]);
+
+  list.forEach(r=>r._pos=1+
+   list.filter(x=>x.scores[s.subjectid]>
+    r.scores[s.subjectid]).length);
+
+  let mean=avg(list.map(r=>r.scores[s.subjectid]));
+  let g=gradeOf(mean,d.levelid);
+
+  return head(d,'')+
+  `<h3>${esc(s.subjectname.toUpperCase())}</h3>
+  <table><tr><th>Pos</th><th>AdmNo</th>
+  <th class="l">FullName</th><th>Stream</th>
+  <th>Score</th><th>Grade</th></tr>
+  ${list.map(r=>{
+   let v=r.scores[s.subjectid],gg=gradeOf(v,d.levelid);
+   return `<tr>
+   <td>${r._pos}</td><td>${esc(r.admno)}</td>
+   <td class="l">${esc(r.name)}</td>
+   <td>${esc(r.stream)}</td><td>${fmt(v)}</td>
+   <td>${gg?gg.gradename:''}</td></tr>`;
+  }).join('')}
+  <tr><td colspan="4" class="l"><b>SUBJECT MEAN</b></td>
+  <td><b>${fmt(mean)}</b></td>
+  <td><b>${g?g.gradename:''}</b></td></tr></table>`;
+ }).join('');
+}
+function reportGradesPerLearner(d){
+ return head(d,'LEARNERS GRADES DISTRIBUTION')+
+ `<table>${distHead('# Learner Name / ADM')}
+ ${visible(d).map((r,i)=>distRow(
+  (i+1)+'. '+r.name+' / '+r.admno,
+  counts(r.subjects.map(s=>r.scores[s.subjectid])
+   .filter(v=>v!=null),d.levelid))).join('')}
+ </table>`;
+}
+function reportMerit(d){
+ let rows=visible(d);
+ let compulsory=d.subjects.filter(s=>s.iscompulsory);
+ let maxOpt=Math.max(0,...rows.map(r=>r.optional.length));
+ let subjectMeans=compulsory.map(s=>
+  avg(rows.filter(r=>r.scores[s.subjectid]!=null)
+   .map(r=>r.scores[s.subjectid])));
+ let overall=avg(rows.map(r=>r.mean).filter(v=>v!=null));
+ let og=gradeOf(overall,d.levelid);
+
+ return head(d,'')+
+ `<table><tr><th>AdmNo</th><th class="l">FullName</th>
+ <th>Stream</th>
+ ${compulsory.map(s=>`<th>${esc(s.subjectname)}</th>`).join('')}
+ ${Array.from({length:maxOpt},(_,i)=>
+  `<th>Option ${i+1}</th>`).join('')}
+ <th>MeanScore</th><th>MeanGrade</th>
+ <th>OverallPosition</th><th>StreamPosition</th></tr>
+ ${rows.map(r=>`<tr>
+ <td>${esc(r.admno)}</td>
+ <td class="l">${esc(r.name)}</td>
+ <td>${esc(r.stream)}</td>
+ ${compulsory.map(s=>{
+  let g=gradeOf(r.scores[s.subjectid],d.levelid);
+  return `<td>${g?g.gradename:''}</td>`;
+ }).join('')}
+ ${Array.from({length:maxOpt},(_,i)=>{
+  let s=r.optional[i];
+  let g=s?gradeOf(r.scores[s.subjectid],d.levelid):null;
+  return `<td>${g?g.gradename:''}</td>`;
+ }).join('')}
+ <td>${fmt(r.mean)}</td><td>${esc(r.grade)}</td>
+ <td>${r.overall}</td><td>${r.streamPos}</td></tr>`).join('')}
+ <tr><td colspan="3" class="l"><b>SubjectMean</b></td>
+ ${subjectMeans.map(v=>`<td><b>${fmt(v)}</b></td>`).join('')}
+ ${Array.from({length:maxOpt},()=>'<td></td>').join('')}
+ <td><b>${fmt(overall)}</b></td>
+ <td><b>${og?og.gradename:''}</b></td>
+ <td></td><td></td></tr>
+ </table>`;
+}
+function reportGradeSubject(d){
+ let rows=visible(d);
+ let all=rows.flatMap(r=>
+  r.subjects
+   .filter(s=>!$('subject').value||s.subjectid==$('subject').value)
+   .map(s=>r.scores[s.subjectid])
+   .filter(v=>v!=null));
+
+ return head(d,'GRADES DISTRIBUTION')+
+ `<table>${distHead('Grade')}
+ ${distRow(selText('grade'),counts(all,d.levelid))}</table>`+
+ head(d,'SUBJECTS GRADES DISTRIBUTION')+
+ `<table>${distHead('Subject')}
+ ${d.subjects.map(s=>{
+  let vals=rows.filter(r=>
+   r.subjects.some(x=>x.subjectid==s.subjectid))
+   .map(r=>r.scores[s.subjectid])
+   .filter(v=>v!=null);
+  return distRow(
+   s.subjectname.toUpperCase(),counts(vals,d.levelid));
+ }).join('')}</table>`;
+}
+async function reportMostImproved(d){
+ let gradeExams=allYearExams.filter(e=>
+  e.gradeid==d.grade.gradeid&&e.levelid==d.levelid)
+  .sort((a,b)=>
+   String(a.examdate||'').localeCompare(String(b.examdate||''))||
+   a.examid-b.examid);
+
+ let idx=gradeExams.findIndex(e=>e.examid==d.selected.examid);
+ if(idx<=0)
+  throw new Error(
+   'Select second exam to make comparison. First exam has no previous exam.');
+
+ let prev=gradeExams[idx-1];
+ let prevData=await build(prev);
+ let prevMap=new Map(
+  prevData.rows.map(r=>[r.enrollmentid,r]));
+
+ let list=visible(d).map(r=>{
+  let p=prevMap.get(r.enrollmentid);
+  return p&&p.mean!=null&&r.mean!=null
+   ?{...r,prevMean:p.mean,prevGrade:p.grade,
+     diff:r.mean-p.mean}
+   :null;
+ }).filter(Boolean).sort((a,b)=>b.diff-a.diff);
+
+ return head(d,
+  'MOST IMPROVED: '+prev.examname.toUpperCase()+
+  ' vs '+d.selected.examname.toUpperCase())+
+ `<table><tr><th>#</th><th class="l">Learner Name</th>
+ <th>ADM</th>
+ <th>${esc(prev.examname.toUpperCase())} MEAN</th>
+ <th>${esc(d.selected.examname.toUpperCase())} MEAN</th>
+ <th>DIFF</th><th>GRADE</th></tr>
+ ${list.map((r,i)=>`<tr>
+ <td>${i+1}</td>
+ <td class="l">${esc(r.name)}</td>
+ <td>${esc(r.admno)}</td>
+ <td>${fmt(r.prevMean)}</td>
+ <td>${fmt(r.mean)}</td>
+ <td>${fmt(r.diff)}</td>
+ <td>${esc(r.prevGrade)} -&gt; ${esc(r.grade)}</td>
+ </tr>`).join('')}</table>`;
+}
+function reportStreams(d){
+ let allowedStreams=canViewAll()
+  ?streams
+  :streams.filter(s=>
+    visible(d).some(r=>r.streamid==s.streamid));
+
+ let list=allowedStreams.map(s=>{
+  let vals=d.rows.filter(r=>
+   r.streamid==s.streamid&&r.mean!=null)
+   .map(r=>r.mean);
+  let mean=avg(vals),g=gradeOf(mean,d.levelid);
+  return{
+   name:s.streamname,entries:vals.length,
+   mean,grade:g?g.gradename:''
+  };
+ });
+
+ return head(d,'STREAM PERFORMANCE')+
+ `<table><tr><th class="l">Stream</th>
+ <th>Entries</th><th>Mean</th><th>Grade</th></tr>
+ ${list.map(x=>`<tr>
+ <td class="l">${esc(x.name)}</td>
+ <td>${x.entries}</td>
+ <td>${fmt(x.mean)}</td><td>${x.grade}</td>
+ </tr>`).join('')}</table>`+
+ head(d,'STREAM CHART')+
+ list.map(x=>
+  `<div class="barRow"><span>${esc(x.name)}</span>
+  <div class="bar"><i style="width:${x.mean||0}%"></i></div>
+  <b>${fmt(x.mean)}</b></div>`).join('');
+}
+function reportSubjects(d){
+ let rows=visible(d);
+ let list=d.subjects.map(s=>{
+  let vals=rows.filter(r=>
+   r.subjects.some(x=>x.subjectid==s.subjectid))
+   .map(r=>r.scores[s.subjectid])
+   .filter(v=>v!=null);
+  let mean=avg(vals),g=gradeOf(mean,d.levelid);
+  return{
+   name:s.subjectname,entries:vals.length,
+   mean,grade:g?g.gradename:'',
+   teacher:s.subjectteacher||s.teachername||s.teacher||''
+  };
+ });
+
+ return head(d,'SUBJECT PERFORMANCE')+
+ `<p>Year: ${esc(selText('academicyear'))}        Term: ${esc(selText('term'))}</p>
+ <table><tr><th class="l">Subject</th>
+ <th>Entries</th><th>Mean</th><th>Grade</th>
+ <th class="l">Subject Teacher</th></tr>
+ ${list.map(x=>`<tr>
+ <td class="l">${esc(x.name)}</td>
+ <td>${x.entries}</td>
+ <td>${fmt(x.mean)}</td><td>${x.grade}</td>
+ <td class="l">${esc(x.teacher)}</td>
+ </tr>`).join('')}
+ </table>`+
+ head(d,'SUBJECT CHART')+
+ list.map(x=>
+  `<div class="barRow"><span>${esc(x.name)}</span>
+  <div class="bar"><i style="width:${x.mean||0}%"></i></div>
+  <b>${fmt(x.mean)}</b></div>`).join('');
+}
+
+function openPrint(title,html){
+ $('printTitle').textContent=title;
+ $('printFrame').srcdoc=html;
+ $('printModal').style.display='block';
+}
+function closePrint(){
+ $('printModal').style.display='none';
+ $('printFrame').srcdoc='';
+}
+function doPrint(){
+ let f=$('printFrame');f.focus();
+ setTimeout(()=>f.contentWindow.print(),300);
+}
+function printDocument(title,body,orientation='landscape'){
+ return `<!DOCTYPE html><html><head><meta charset="UTF-8">
+ <title>${esc(title)}</title><style>
+ @page{size:A4 ${orientation};margin:10mm}
+ body{font-family:Arial,sans-serif;color:#17233b;margin:0}
+ h2{text-align:center;color:#0f2a5c;margin:2px;font-size:20px}
+ h3{text-align:center;margin:3px;font-size:14px}
+ p{text-align:center;font-size:12px;white-space:pre-line}
+ table{width:100%;border-collapse:collapse;font-size:11.5px;margin:10px 0 22px}
+ th{background:#0f2a5c;color:#fff;padding:7px;border:1px solid #c9d2e3}
+ td{padding:6px;border:1px solid #c9d2e3;text-align:center}
+ td.l,th.l{text-align:left}
+ tr:nth-child(even){background:#f4f6fb}
+ .grey{background:#d9d9d9!important;color:#000!important}
+ .pagebreak{page-break-after:always}
+ .barRow{display:grid;grid-template-columns:220px 1fr 60px;gap:10px;align-items:center;margin:7px 0;font-size:12px}
+ .bar{height:18px;background:#e8edf7}
+ .bar i{display:block;height:100%;background:#0f2a5c}
+ </style></head><body>${body}</body></html>`;
+}
+async function generate(){
+ if(printBusy)return;
+ if(!selectedReport){alert('Select Report');return}
+ if(!$('exam').value){alert('Select Exam');return}
+ if(!$('grade').value){alert('Select Grade');return}
+
+ printBusy=true;
+ setCardState('exporting','EXPORTING...');
+ $('loadMsg').style.display='block';
+ setBusy(true,$('btnGenerate'),'EXPORTING, PLEASE WAIT...');
+
+ try{
+  await loadPublication();
+
+  if(pubStatus==='unknown'&&!canViewAll())
+   throw new Error(
+    'Publication check failed. Confirm result_publications table and RLS. '+
+    pubError);
+
+  let d=await build();
+
+  let map={
+   'Export Learners Assessment Report':reportAssessment,
+   'Export Individual subjects Performance':reportIndividual,
+   'Grades Distribution Per Learner':reportGradesPerLearner,
+   'Generate Merit List':reportMerit,
+   'Grades Distribution Per Grade and Subject':reportGradeSubject,
+   'Most improved Learners':reportMostImproved,
+   'Streams Performance':reportStreams,
+   'Subject Performance':reportSubjects
+  };
+
+  let body=await map[selectedReport](d);
+  let orientation=
+   selectedReport==='Export Learners Assessment Report'
+    ?'portrait':'landscape';
+
+  setCardState('done','✓ EXPORTED');
+  openPrint(
+   selectedReport,
+   printDocument(selectedReport,body,orientation));
+ }catch(e){
+  setCardState('error','EXPORT FAILED');
+  alert('EXPORT FAILED. Check network and retry.\n\n'+(e.message||e));
+ }finally{
+  printBusy=false;
+  $('loadMsg').style.display='none';
+  setBusy(false,$('btnGenerate'));
+ }
+}
+loadBase();
+</script></body></html>

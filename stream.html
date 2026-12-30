@@ -1,0 +1,324 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Banati - Streams</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box;font-family:Arial,sans-serif}
+body{margin:0;background:#f3f7fc;color:#17233b}
+.header{background:linear-gradient(135deg,#08265c,#1677ff);color:white;padding:24px}
+.header h1{margin:0;font-size:28px}.header p{margin:6px 0 0;color:#dbeafe}
+.wrap{max-width:1150px;margin:22px auto;padding:0 16px 30px}
+.layout{display:grid;grid-template-columns:1fr 360px;gap:20px;align-items:start}
+.card{background:white;border-radius:18px;box-shadow:0 10px 28px rgba(16,42,76,.11);padding:22px}
+.card h3{margin:0 0 16px;color:#102a4c}
+.field{margin-bottom:15px}
+label{font-weight:bold;color:#102a4c;font-size:14px;display:block;margin-bottom:7px}
+input,select{width:100%;padding:12px;border:1px solid #d7e2f0;border-radius:10px;background:white}
+input:disabled,select:disabled{background:#eef2f7;color:#98a2b3}
+.checks{display:flex;gap:28px;flex-wrap:wrap;margin:6px 0 18px}
+.checks label{display:flex;gap:9px;align-items:center;margin:0}
+.checks input{width:20px;height:20px}
+.buttons{display:flex;gap:10px;flex-wrap:wrap}
+button{border:0;padding:13px 18px;border-radius:10px;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.65;cursor:wait}
+.save{background:#22c55e;color:white}
+.updateBtn{background:#1677ff;color:white}
+.remove{background:#fee2e2;color:#b91c1c}
+.exit{background:#08265c;color:white}
+.clear{background:#eef2f7;color:#17233b}
+.msg{padding:13px 15px;border-radius:11px;margin-bottom:14px;display:none;font-weight:bold;white-space:pre-line}
+.ok{display:block;background:#dcfce7;color:#166534}
+.err{display:block;background:#fee2e2;color:#991b1b}
+.streamItem{padding:13px;border:1px solid #edf2f7;border-radius:12px;margin-bottom:9px;cursor:pointer;background:#f8fafc}
+.streamItem:hover{background:#eef6ff}
+.streamItem.active{background:#dbeafe;border-color:#1677ff}
+.streamItem b{color:#08265c}
+.streamItem small{display:block;color:#667085;margin-top:3px}
+.empty{color:#667085;padding:14px;border:1px dashed #d7e2f0;border-radius:12px}
+@media(max-width:850px){.layout{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="header">
+<h1>🌊 Streams</h1>
+<p>Create and update streams by academic year, level and grade</p>
+</div>
+
+<div class="wrap">
+<div class="msg" id="msg"></div>
+<div class="layout">
+
+<div class="card">
+<div class="field"><label>Academic Year</label>
+<select id="year" onchange="loadStreams()"></select></div>
+
+<div class="field"><label>Level</label>
+<select id="level" onchange="levelChanged()"></select></div>
+
+<div class="field"><label>Grade</label>
+<select id="grade" onchange="gradeChanged()" disabled>
+<option value="">Select level first</option></select></div>
+
+<div class="field"><label>StreamName</label>
+<input id="streamName" placeholder="e.g. ELGON"></div>
+
+<div class="field"><label>Stream Code</label>
+<input id="streamCode" placeholder="e.g. 10E"></div>
+
+<div class="field"><label>Pathway</label>
+<select id="pathway" onchange="pathwayChanged()" disabled>
+<option value="">No pathway</option></select></div>
+
+<div class="field"><label>Capacity</label>
+<input id="capacity" type="number" min="1" value="40"></div>
+
+<div class="checks">
+<label><input type="checkbox" id="isDeleted"> IsDeleted</label>
+<label><input type="checkbox" id="isPathway" disabled> Is Pathway</label>
+</div>
+
+<div class="buttons">
+<button class="updateBtn" id="btnUpdate" onclick="updateStream()">Update Streams</button>
+<button class="save" id="btnSave" onclick="saveStream()">SAVE</button>
+<button class="clear" onclick="clearStream()">New / Clear</button>
+<button class="remove" id="btnRemove" onclick="removeStream()">Remove</button>
+<button class="exit" onclick="location.href='dashboard.html'">EXIT</button>
+</div>
+</div>
+
+<div class="card">
+<h3>Streams</h3>
+<div id="list"><div class="empty">Select year, level and grade.</div></div>
+<button class="clear" id="btnRefresh" style="width:100%;margin-top:8px" onclick="loadStreams()">Refresh List</button>
+</div>
+
+</div>
+</div>
+
+<script>
+const SUPABASE_URL="https://qtzmstwfvmglttnlxolu.supabase.co";
+const SUPABASE_ANON_KEY="sb_publishable_0tyt37Aj_woa9DlFNkB6YA_-l74ZuJI";
+const db=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+const $=id=>document.getElementById(id);
+let streamId=null,grades=[],streams=[],pathways=[];
+
+function showMsg(t,ok=true){
+ let m=$('msg');m.textContent=t;m.className='msg '+(ok?'ok':'err');
+ if(ok)setTimeout(()=>m.className='msg',5000);
+}
+function esc(v){
+ return String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;')
+ .replaceAll('"','&quot;');
+}
+function busy(btn,text){btn.disabled=true;btn.textContent=text}
+function ready(btn,text){btn.disabled=false;btn.textContent=text}
+
+async function loadLookups(){
+ let [y,l,g,p]=await Promise.all([
+  db.from('academicyears').select('academicyearid,yearname,isactive')
+   .order('yearname',{ascending:false}),
+  db.from('levels').select('levelid,levelname').order('levelid'),
+  db.from('grades').select('gradeid,gradename,levelid').order('gradeid'),
+  db.from('pathways').select('pathwayid,pathwayname').order('pathwayid')
+ ]);
+ if(y.error)return showMsg(y.error.message,false);
+ grades=g.error?[]:(g.data||[]);
+ pathways=p.error?[]:(p.data||[]);
+ $('year').innerHTML=(y.data||[]).map(x=>
+  `<option value="${x.academicyearid}">${esc(x.yearname)}</option>`).join('');
+ let active=(y.data||[]).find(x=>x.isactive);
+ if(active)$('year').value=active.academicyearid;
+ $('level').innerHTML='<option value="">Select level</option>'+
+  (l.data||[]).map(x=>`<option value="${x.levelid}">${esc(x.levelname)}</option>`).join('');
+ $('pathway').innerHTML='<option value="">Select pathway</option>'+
+  pathways.map(x=>`<option value="${x.pathwayid}">${esc(x.pathwayname)}</option>`).join('');
+ refreshPathwayControls();
+}
+
+function refreshPathwayControls(){
+ let senior=Number($('level').value)===4;
+ $('pathway').disabled=!senior;
+ $('isPathway').checked=senior;
+ $('isPathway').disabled=true;
+ if(!senior)$('pathway').value='';
+}
+function levelChanged(){
+ let levelId=$('level').value;
+ let list=grades.filter(g=>g.levelid==levelId);
+ $('grade').innerHTML='<option value="">Select grade</option>'+
+  list.map(g=>`<option value="${g.gradeid}">${esc(g.gradename)}</option>`).join('');
+ $('grade').disabled=!levelId;
+ clearStream(false);
+ refreshPathwayControls();
+ loadStreams();
+}
+function gradeChanged(){
+ clearStream(false);
+ refreshPathwayControls();
+ loadStreams();
+}
+function pathwayChanged(){
+ if($('streamName').value.trim())return;
+ let g=grades.find(x=>x.gradeid==$('grade').value);
+ let p=pathways.find(x=>x.pathwayid==$('pathway').value);
+ if(g&&p)$('streamName').value=g.gradename+' '+p.pathwayname;
+}
+
+async function loadStreams(){
+ let btn=$('btnRefresh');
+ if(btn.disabled)return;
+ let yearId=$('year').value,gradeId=$('grade').value;
+ if(!yearId||!gradeId){
+  streams=[];
+  $('list').innerHTML='<div class="empty">Select year, level and grade.</div>';
+  return;
+ }
+ busy(btn,'Loading, please wait...');
+ $('list').innerHTML='<div class="empty">Loading streams, please wait...</div>';
+ try{
+  let {data,error}=await db.from('streams').select('*')
+   .eq('academicyearid',yearId).eq('gradeid',gradeId)
+   .eq('isdeleted',false).order('streamname');
+  if(error)throw error;
+  streams=data||[];
+  renderList();
+ }catch(e){
+  showMsg(e.message||'Failed to load streams.',false);
+  $('list').innerHTML='<div class="empty">Failed to load streams.</div>';
+ }finally{ready(btn,'Refresh List')}
+}
+
+function renderList(){
+ $('list').innerHTML=streams.length?streams.map(s=>`
+ <div class="streamItem ${s.streamid===streamId?'active':''}" onclick="selectStream(${s.streamid})">
+  <b>${esc(s.streamname)}</b> ${s.streamcode?'('+esc(s.streamcode)+')':''}
+  <small>Capacity: ${s.capacity??40}${s.ispathwaystream?' • Pathway stream':''}</small>
+ </div>`).join('')
+ :'<div class="empty">No streams for this grade and year.</div>';
+}
+
+function selectStream(id){
+ let s=streams.find(x=>x.streamid===id);
+ if(!s)return;
+ streamId=s.streamid;
+ $('streamName').value=s.streamname||'';
+ $('streamCode').value=s.streamcode||'';
+ $('capacity').value=s.capacity??40;
+ $('isDeleted').checked=!!s.isdeleted;
+ refreshPathwayControls();
+ if(s.pathwayid)$('pathway').value=s.pathwayid;
+ renderList();
+}
+
+function validate(){
+ if(!$('year').value)return 'Select Academic Year first';
+ if(!$('level').value)return 'Select Level first';
+ if(!$('grade').value)return 'Select Grade first';
+ if(!$('streamName').value.trim())return 'Type StreamName e.g. ELGON';
+ if(Number($('level').value)===4&&!$('pathway').value)
+  return 'Select Pathway. Senior Streams must have a Pathway: STEM, SOCIAL SCIENCE or ARTS AND SPORTS SCIENCE.';
+ return '';
+}
+function streamRecord(){
+ let senior=Number($('level').value)===4;
+ let name=$('streamName').value.trim();
+ let code=$('streamCode').value.trim().toUpperCase()
+  ||name.toUpperCase().replaceAll(' ','');
+ return {
+  gradeid:Number($('grade').value),
+  streamcode:code,
+  streamname:name,
+  academicyearid:Number($('year').value),
+  pathwayid:senior?Number($('pathway').value):null,
+  ispathwaystream:senior,
+  capacity:Number($('capacity').value)||40,
+  isdeleted:false
+ };
+}
+
+async function saveStream(){
+ let btn=$('btnSave');
+ if(btn.disabled)return;
+ let v=validate();
+ if(v)return showMsg(v,false);
+ let record=streamRecord();
+ if(streams.some(s=>(s.streamname||'').toLowerCase()===record.streamname.toLowerCase()))
+  return showMsg('This Stream already exists for this Grade in this Academic Year',false);
+
+ busy(btn,'Saving, please wait...');
+ showMsg('Saving stream, please wait...');
+ try{
+  let {error}=await db.from('streams').insert(record);
+  if(error)throw error;
+  let yearText=$('year').selectedOptions[0].textContent;
+  let levelText=$('level').selectedOptions[0].textContent;
+  let gradeText=$('grade').selectedOptions[0].textContent;
+  showMsg('Saved!\nLevel: '+levelText+'\nGrade: '+gradeText+
+   '\nStream: '+record.streamname+'\nYear: '+yearText);
+  clearStream(false);
+  await loadStreams();
+ }catch(e){
+  showMsg(e.message||'Save failed. Check internet and try again.',false);
+ }finally{ready(btn,'SAVE')}
+}
+
+async function updateStream(){
+ let btn=$('btnUpdate');
+ if(btn.disabled)return;
+ let v=validate();
+ if(v)return showMsg(v,false);
+ if(!streamId)
+  return showMsg('Stream not found for this Academic Year. Click the Stream in the list first.',false);
+
+ busy(btn,'Updating, please wait...');
+ showMsg('Updating stream, please wait...');
+ try{
+  let {error}=await db.from('streams').update(streamRecord())
+   .eq('streamid',streamId);
+  if(error)throw error;
+  showMsg('Updated! '+$('streamName').value.trim());
+  await loadStreams();
+ }catch(e){
+  showMsg(e.message||'Update failed.',false);
+ }finally{ready(btn,'Update Streams')}
+}
+
+async function removeStream(){
+ let btn=$('btnRemove');
+ if(btn.disabled)return;
+ if(!streamId)return showMsg('Select a stream from the list first.',false);
+ let name=$('streamName').value.trim();
+ if(!confirm('Remove Stream '+name+'?'))return;
+
+ busy(btn,'Removing, please wait...');
+ showMsg('Removing stream, please wait...');
+ try{
+  let {error}=await db.from('streams').update({isdeleted:true})
+   .eq('streamid',streamId);
+  if(error)throw error;
+  showMsg('Removed: '+name);
+  clearStream(false);
+  await loadStreams();
+ }catch(e){
+  showMsg(e.message||'Remove failed.',false);
+ }finally{ready(btn,'Remove')}
+}
+
+function clearStream(message=true){
+ streamId=null;
+ $('streamName').value='';
+ $('streamCode').value='';
+ $('capacity').value=40;
+ $('pathway').value='';
+ $('isDeleted').checked=false;
+ refreshPathwayControls();
+ renderList();
+ if(message)showMsg('Ready for new stream.');
+}
+loadLookups();
+</script>
+</body>
+</html>

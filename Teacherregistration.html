@@ -1,0 +1,543 @@
+﻿<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Banati - Teachers</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box;font-family:Arial,sans-serif}body{margin:0;background:#f4f6fb;color:#17233b}
+header{background:#0f2a5c;color:#fff;padding:16px 20px;display:flex;justify-content:space-between}header a{color:#fff;text-decoration:none}
+main{max-width:1100px;margin:auto;padding:20px}.card{background:#fff;border-radius:16px;padding:20px;box-shadow:0 2px 10px rgba(0,0,0,.06)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px}h3{color:#0f2a5c}
+label{display:block;margin:12px 0 5px;font-weight:bold;font-size:14px}input,select{width:100%;padding:11px;border:1px solid #d0d7e6;border-radius:8px}
+.buttons{margin:15px 0;display:flex;gap:10px;flex-wrap:wrap}button{padding:12px 16px;border:0;border-radius:8px;cursor:pointer;background:#e8edf7}
+button:disabled{opacity:.45;cursor:not-allowed}.save{background:#159947;color:#fff}.primary{background:#0f2a5c;color:#fff}.exit{background:#d92d20;color:#fff}
+.searchrow{display:flex;gap:10px;margin:15px 0}.searchrow input{flex:1}.req{color:red}.note{color:#b54708;font-weight:bold}
+.tabs{display:flex;gap:10px;margin-bottom:15px}.tabs button{flex:1;font-weight:bold}.tabs .on{background:#0f2a5c;color:#fff}
+.listbox{margin-top:18px}.listbox table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px}
+.listbox th,.listbox td{padding:7px 6px;border-bottom:1px solid #e3e8f2;text-align:left;word-wrap:break-word}
+.listbox th{background:#0f2a5c;color:#fff}.listbox tbody tr{cursor:pointer}.listbox tbody tr:hover{background:#f4f6fb}
+.pager{display:flex;gap:6px;align-items:center;margin-top:10px;flex-wrap:wrap}.pager button{padding:8px 12px}.pager button.on{background:#0f2a5c;color:#fff;font-weight:bold}
+.schoolCard{background:linear-gradient(135deg,#08265c,#0b3b82);color:#fff;border-radius:16px;padding:18px 22px;margin-bottom:16px;display:flex;align-items:center;gap:18px}
+.schoolCard img{width:72px;height:72px;object-fit:contain;background:#fff;border-radius:12px;padding:5px;display:none}
+.schoolInfo{flex:1}.schoolCard h2{margin:0;font-size:26px}.motto{color:#bfdbfe;font-style:italic;margin-top:4px}
+.schoolMeta{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.schoolMeta span{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.22);padding:6px 11px;border-radius:20px;font-size:13px;font-weight:bold}
+@media(max-width:700px){.schoolCard{flex-direction:column;text-align:center}.schoolMeta{justify-content:center}}
+</style></head><body>
+<header><b>BANATI</b><a href="dashboard.html">&lt; Back to Dashboard</a></header>
+<main>
+<div class="schoolCard"><img id="schoolLogo" alt="School Logo">
+<div class="schoolInfo"><h2 id="schoolName">School</h2><div class="motto" id="schoolMotto"></div>
+<div class="schoolMeta"><span id="schoolType" style="display:none"></span><span id="schoolEmail" style="display:none"></span><span id="schoolSubscription" style="display:none"></span><span id="schoolSection" style="display:none"></span></div>
+</div></div>
+<div class="tabs">
+<button id="tabTeacher" onclick="showForm('teacher')">Teachers</button>
+<button id="tabClass" onclick="showForm('class')">Class Teachers</button>
+</div>
+
+<div class="card" id="formTeacher" style="display:none"><h2>TEACHER FORM</h2>
+<p class="note" id="msg"></p>
+<div class="searchrow"><input id="search" placeholder="Search teacher name or TSC">
+<button class="primary" onclick="searchTeacher()">SEARCH</button></div>
+<div class="grid"><div>
+<label>Teacher Name <span class="req">*</span></label><input id="teachername">
+<label>TSC Number</label><input id="tscno" type="number">
+<label>Phone Number</label><input id="phonenumber">
+<label>Email</label><input id="email" type="email">
+<label>Login Email</label><input id="loginemail" type="email" placeholder="Email used for login">
+<label><input type="checkbox" id="canlogin" style="width:auto"> Can Login</label>
+</div><div>
+<label>Department</label><select id="department"></select>
+<label>Level <span class="req">*</span></label><select id="level" disabled></select>
+<label>Subject 1</label><select id="subject1"></select>
+<label>Subject 2</label><select id="subject2"></select>
+<label>IsActive</label><select id="isactive"><option value="true">Yes</option><option value="false">No</option></select>
+</div></div>
+<div class="listbox"><h3>Registered Teachers</h3>
+<table><thead><tr><th style="width:6%">No.</th><th style="width:28%">Teacher Name</th><th style="width:16%">TSC Number</th><th style="width:14%">Level</th><th style="width:18%">Subject 1</th><th style="width:18%">Subject 2</th></tr></thead>
+<tbody id="teacherList"><tr><td colspan="6">Loading...</td></tr></tbody></table>
+<div class="pager" id="teacherPager"></div></div>
+<div class="buttons">
+<button onclick="move(-1)">PREVIOUS</button><button onclick="move(1)">NEXT</button>
+<button class="save" id="btnSave" onclick="saveTeacher()">SAVE</button>
+<button class="primary" onclick="newTeacher()">NEW TEACHER</button>
+<button id="btnEdit" onclick="editMode()">EDIT</button>
+<button id="btnUpdate" onclick="updateTeacher()" disabled>UPDATE DETAILS</button>
+<button onclick="deleteTeacher()">DELETE</button>
+<button id="btnPrintTeacher" onclick="printTeachers()">PRINT / PDF</button>
+<button class="exit" onclick="location.href='dashboard.html'">EXIT</button>
+</div></div>
+
+<div class="card" id="formClass" style="display:none"><h2>CLASS TEACHER FORM</h2>
+<p class="note" id="cmsg">Select Academic Year, Grade, Pathway if Senior, then Stream.</p>
+<div class="grid"><div>
+<label>Level <span class="req">*</span></label><select id="clevel" disabled></select>
+<label>Academic Year <span class="req">*</span></label><select id="cyear"></select>
+<label>Grade <span class="req">*</span></label><select id="cgrade"></select>
+<label>Pathway</label><select id="cpathway" disabled></select>
+<label>Stream <span class="req">*</span></label><select id="cstream"></select>
+</div><div>
+<label>Class Teacher <span class="req">*</span></label><select id="cteacher"></select>
+<p style="font-size:13px;color:#667085">One teacher one class, one class one teacher, per Academic Year. Existing class teacher is locked until EDIT.</p>
+</div></div>
+<div class="listbox"><h3>Class Teachers List</h3>
+<table><thead><tr><th style="width:8%">No.</th><th style="width:38%">Teacher Name</th><th style="width:22%">TSC Number</th><th style="width:16%">Grade</th><th style="width:16%">Stream</th></tr></thead>
+<tbody id="classList"><tr><td colspan="5">Loading...</td></tr></tbody></table>
+<div class="pager" id="classPager"></div></div>
+<div class="buttons">
+<button class="save" id="btnClassSave" onclick="saveClass()" disabled>SAVE CLASS TEACHER</button>
+<button id="btnClassEdit" onclick="editClass()" disabled>EDIT</button>
+<button class="primary" id="btnClassUpdate" onclick="updateClass()" disabled>UPDATE CLASS TEACHER</button>
+<button id="btnClassRemove" onclick="removeClass()" disabled>REMOVE</button>
+<button onclick="resetClass()">CLEAR</button>
+<button id="btnPrintClass" onclick="printClassTeachers()">PRINT / PDF</button>
+</div></div>
+
+<div id="printModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99;padding:10px">
+<div style="background:#fff;height:100%;border-radius:12px;display:flex;flex-direction:column;overflow:hidden">
+<div style="display:flex;gap:10px;align-items:center;padding:10px;background:#0f2a5c;color:#fff">
+<b id="printTitle" style="flex:1">Print Preview</b>
+<button onclick="doPrint()" style="background:#159947;color:#fff">PRINT / SAVE PDF</button>
+<button onclick="closePrint()">CLOSE</button></div>
+<iframe id="printFrame" style="flex:1;width:100%;border:0;background:#fff"></iframe>
+</div></div>
+</main>
+<script>
+const SUPABASE_URL="https://qtzmstwfvmglttnlxolu.supabase.co";
+const SUPABASE_ANON_KEY="sb_publishable_0tyt37Aj_woa9DlFNkB6YA_-l74ZuJI";
+const db=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+const $=id=>document.getElementById(id),v=id=>$(id).value.trim();
+const sectionShort={1:'Primary',2:'Junior',3:'Senior'};
+const sectionLevel={1:1,2:3,3:4};
+let currentUser=null,currentSchool=null;
+try{currentUser=JSON.parse(localStorage.getItem('banatiUser')||'null')}catch(e){}
+try{currentSchool=JSON.parse(localStorage.getItem('banatiSchool')||'null')}catch(e){}
+function mySchoolId(){return currentUser.schoolid}
+function mySection(){return +currentUser.section}
+function myLevel(){return sectionLevel[mySection()]}
+function roleText(){
+ return String((currentUser&&(
+  currentUser.role||currentUser.title||currentUser.position||''
+ ))||'').trim().toLowerCase();
+}
+function isDOS(){
+ let r=roleText();
+ return r==='dos'||r.includes('director of studies');
+}
+function isDeputy(){
+ let r=roleText();
+ return r.includes('deputy')&&!r.includes('director of studies');
+}
+function isHead(){
+ let r=roleText();
+ return r.includes('principal')||
+  r.includes('headteacher')||
+  r.includes('head teacher')||
+  r.includes('head of institution')||
+  r==='super admin';
+}
+function isSeniorMaster(){
+ let r=roleText();
+ return r.includes('senior master')||
+  r.includes('senior mistress')||
+  r.includes('senior teacher');
+}
+function canManageTeachers(){
+ return !isDOS()&&(isHead()||isDeputy()||isSeniorMaster());
+}
+function canRegisterTeachers(){return canManageTeachers()}
+function canAssignClassTeachers(){return canManageTeachers()}
+function requireRegisterAccess(){
+ if(canManageTeachers())return true;
+ alert(isDOS()
+  ?'BLOCKED: DOS cannot access Teachers Management.'
+  :'BLOCKED: Only Headteacher, Principal, Senior Master/Mistress or Deputy can access Teachers Management.');
+ return false;
+}
+function requireClassAccess(){return requireRegisterAccess()}
+function showTag(id,text){let e=$(id);if(text){e.textContent=text;e.style.display='inline-block'}else e.style.display='none'}
+function displaySchool(s){if(!s)return;$('schoolName').textContent=s.schoolname||'School';$('schoolMotto').textContent=s.motto||'';
+ showTag('schoolType',s.schooltype);showTag('schoolEmail',s.email?'✉️ '+s.email:'');
+ showTag('schoolSubscription',s.subscriptionstatus?'Subscription: '+s.subscriptionstatus:'');
+ showTag('schoolSection',sectionShort[mySection()]+' Section');
+ if(s.logourl){$('schoolLogo').src=s.logourl;$('schoolLogo').style.display='block'}}
+function loadSchool(){displaySchool(currentSchool);
+ db.from('schools').select('*').eq('schoolid',mySchoolId()).single()
+ .then(r=>{if(!r.error&&r.data){currentSchool=r.data;localStorage.setItem('banatiSchool',JSON.stringify(r.data));displaySchool(r.data)}});}
+let departments=[],subjects=[],grades=[],pathways=[],teachers=[],streamsAll=[],classRows=[],classYears=[];
+let current=null,list=[],editing=false,busy=false,classMode='new',originalClass=null,tPage=0,cPage=0;
+const detailIds=['teachername','tscno','phonenumber','email','loginemail','canlogin','department','isactive','subject1','subject2'];
+const classIds=['cyear','cgrade','cpathway','cstream','cteacher'];
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function subjName(id){let s=subjects.find(x=>x.subjectid==id);return s?s.subjectname:''}
+function gradeName(id){let g=grades.find(x=>x.gradeid==id);return g?g.gradename:''}
+function streamName(id){let s=streamsAll.find(x=>x.streamid==id);return s?s.streamname:''}
+function levelName(id){return id==1||id==2?'Primary':id==3?'Junior':id==4?'Senior':''}
+function showForm(f){
+ if(!canManageTeachers()){requireRegisterAccess();return}
+ $('formTeacher').style.display=f==='teacher'?'block':'none';
+ $('formClass').style.display=f==='class'?'block':'none';
+ $('tabTeacher').className=f==='teacher'?'on':'';$('tabClass').className=f==='class'?'on':'';
+ $('tabTeacher').disabled=!canManageTeachers();
+ $('tabClass').disabled=!canManageTeachers();
+ if(f==='class'){refreshTeachers();loadClassList();}}
+function fill(id,rows,val,txt,first="Select"){
+ $(id).innerHTML=`<option value="">${first}</option>`+rows.map(r=>`<option value="${r[val]}">${esc(r[txt])}</option>`).join("");}
+function lock(x){detailIds.forEach(id=>$(id).disabled=x);$('level').disabled=true;$('btnUpdate').disabled=!editing;}
+function setBusy(id,text){busy=true;document.querySelectorAll("button").forEach(b=>b.disabled=true);
+ if(id){$(id).dataset.old=$(id).textContent;$(id).textContent=text;}}
+function clearBusy(id){busy=false;document.querySelectorAll("button").forEach(b=>b.disabled=false);
+ if(id&&$(id).dataset.old)$(id).textContent=$(id).dataset.old;
+ lock(!!current&&!editing);classButtons();
+ $('tabTeacher').disabled=!canManageTeachers();
+ $('tabClass').disabled=!canManageTeachers();}
+async function loadBase(){
+ if(!currentUser||!currentUser.schoolid||!currentUser.section){location.href='login.html';return}
+ if(!canManageTeachers()){
+  alert(isDOS()
+   ?'BLOCKED: DOS cannot access Teachers Management.'
+   :'BLOCKED: Only Headteacher, Principal, Senior Master/Mistress or Deputy can access Teachers Management.');
+  location.href='dashboard.html';return;
+ }
+ $('tabTeacher').disabled=false;
+ $('tabClass').disabled=false;
+ $('formTeacher').style.display='block';
+ $('formClass').style.display='none';
+ $('tabTeacher').className='on';
+ $('tabClass').className='';
+ loadSchool();
+ let lv=myLevel();
+ $('level').innerHTML=`<option value="${lv}">${sectionShort[mySection()]}</option>`;$('level').value=lv;$('level').disabled=true;
+ $('clevel').innerHTML=`<option value="${lv}">${sectionShort[mySection()]}</option>`;$('clevel').value=lv;$('clevel').disabled=true;
+ let[d,s,g,p,st,yr]=await Promise.all([
+  db.from('departments').select('*').eq('isdeleted',false).order('departmentname'),
+  db.from('subjects').select('*').eq('isdeleted',false).order('subjectname'),
+  db.from('grades').select('*').order('gradeid'),
+  db.from('pathways').select('*').order('pathwayname'),
+  db.from('streams').select('*').eq('isdeleted',false).order('streamname'),
+  db.from('academicyears').select('*').order('yearname',{ascending:false})]);
+ departments=d.data||[];subjects=s.data||[];grades=g.data||[];pathways=p.data||[];
+ streamsAll=(st.data||[]).filter(x=>!x.schoolid||x.schoolid==mySchoolId());
+ classYears=yr.data||[];
+ fill('department',departments,'departmentid','departmentname');
+ fill('cpathway',pathways,'pathwayid','pathwayname');
+ fill('cyear',classYears,'academicyearid','yearname');
+ let activeYear=classYears.find(y=>y.isactive)||classYears[0];
+ if(activeYear)$('cyear').value=activeYear.academicyearid;
+ $('cyear').onchange=()=>{resetClass(false);loadClassList();};
+ loadSubjects();loadClassGrades();
+ await refreshTeachers();await loadClassList();newTeacher();
+ showForm('teacher');
+ $('msg').textContent=(currentUser.name||'')+' - '+(currentUser.role||currentUser.title||'')+' - '+sectionShort[mySection()]+' Section - Teachers Management allowed';
+}
+async function refreshTeachers(){
+ let r=await db.from('teachers').select('*').eq('schoolid',mySchoolId()).eq('section',mySection())
+  .eq('isdeleted',false).order('teachername');
+ if(r.error)return alert(r.error.message);
+ teachers=r.data||[];renderTeacherList();loadClassTeachers($('cteacher').value);}
+function filteredTeachers(){
+ let q=v('search').toLowerCase();
+ return teachers.filter(t=>!q||t.teachername.toLowerCase().includes(q)||String(t.tscno||'').includes(q));}
+function pager(id,page,total,fn){
+ let pages=Math.max(1,Math.ceil(total/10));
+ $(id).innerHTML=`<button onclick="${fn}(${page-1})" ${page<=0?'disabled':''}>Back</button>
+ <span>Page ${page+1} of ${pages}</span>
+ <button onclick="${fn}(${page+1})" ${page>=pages-1?'disabled':''}>Next</button>`;}
+function tGo(p){tPage=Math.max(0,p);renderTeacherList()}
+function cGo(p){cPage=Math.max(0,p);renderClassList()}
+function renderTeacherList(){
+ let rows=filteredTeachers(),page=rows.slice(tPage*10,tPage*10+10);
+ $('teacherList').innerHTML=page.length?page.map((t,i)=>`<tr onclick="showById(${t.teacherid})">
+ <td>${tPage*10+i+1}</td><td>${esc(t.teachername)}</td><td>${esc(t.tscno??'')}</td>
+ <td>${esc(t.levelnames||levelName(t.levelid))}</td><td>${esc(subjName(t.subjectid1))}</td><td>${esc(subjName(t.subjectid2))}</td></tr>`).join('')
+ :'<tr><td colspan="6">No teachers found.</td></tr>';
+ pager('teacherPager',tPage,rows.length,'tGo');}
+function loadSubjects(s1="",s2=""){
+ let lv=myLevel();
+ let rows=subjects.filter(x=>lv===1?[1,2].includes(x.levelid):x.levelid===lv);
+ let label=rows.map(x=>({...x,label:x.subjectname+(x.subjectcode?" ("+x.subjectcode+")":"")}));
+ fill('subject1',label,'subjectid','label');fill('subject2',label,'subjectid','label');
+ $('subject1').value=s1;$('subject2').value=s2;}
+function show(t){
+ current=t;editing=false;
+ $('teachername').value=t.teachername||'';$('tscno').value=t.tscno??'';
+ $('phonenumber').value=t.phonenumber||'';$('email').value=t.email||'';
+ $('loginemail').value=t.loginemail||'';$('canlogin').checked=!!t.canlogin;
+ $('department').value=t.departmentid||'';$('level').value=myLevel();
+ loadSubjects(t.subjectid1||"",t.subjectid2||"");
+ $('isactive').value=String(t.isactive!==false);
+ $('msg').textContent=t.teachername+" (locked, click EDIT to change)";lock(true);}
+function showById(id){let t=teachers.find(x=>x.teacherid===id);if(t)show(t)}
+function searchTeacher(){
+ list=filteredTeachers();tPage=0;renderTeacherList();
+ if(list.length)show(list[0]);else alert('Teacher not found');}
+function move(d){
+ if(!list.length)list=filteredTeachers();
+ if(!list.length)return;
+ let i=current?list.findIndex(t=>t.teacherid===current.teacherid):-1;
+ i=i<0?0:Math.min(Math.max(i+d,0),list.length-1);show(list[i]);}
+function newTeacher(){current=null;editing=false;list=[];
+ document.querySelectorAll("#formTeacher input,#formTeacher select").forEach(e=>{if(e.id!=='level')e.value=""});
+ $('canlogin').checked=false;$('level').value=myLevel();$('isactive').value="true";
+ loadSubjects();lock(false);tPage=0;renderTeacherList();}
+function editMode(){
+ if(!requireRegisterAccess())return;
+ if(!current)return alert("Search a teacher first");
+ editing=true;lock(false);$('btnUpdate').disabled=false;}
+function teacherRecord(){
+ if(!v('teachername'))throw new Error('Enter Teacher Name');
+ if($('canlogin').checked&&!v('loginemail'))throw new Error('Enter Login Email, or untick Can Login');
+ return{schoolid:mySchoolId(),section:mySection(),teachername:v('teachername').toUpperCase(),
+  tscno:v('tscno')?+v('tscno'):null,phonenumber:v('phonenumber'),email:v('email').toLowerCase()||null,
+  loginemail:v('loginemail').toLowerCase()||null,canlogin:$('canlogin').checked,
+  departmentid:$('department').value?+$('department').value:null,
+  levelid:myLevel(),levelnames:sectionShort[mySection()].toUpperCase(),
+  subjectid1:$('subject1').value?+$('subject1').value:null,
+  subjectid2:$('subject2').value?+$('subject2').value:null,
+  isactive:$('isactive').value==='true',isdeleted:false};}
+async function saveTeacher(){
+ if(!requireRegisterAccess())return;
+ if(busy)return;if(current)return alert('Click NEW TEACHER first');
+ setBusy('btnSave','Saving, please wait...');
+ try{let r=await db.from('teachers').insert(teacherRecord()).select().single();
+  if(r.error)throw r.error;await refreshTeachers();show(r.data);alert('Teacher saved successfully');}
+ catch(x){alert(x.message)}finally{clearBusy('btnSave');}}
+async function updateTeacher(){
+ if(!requireRegisterAccess())return;
+ if(busy||!current)return;
+ setBusy('btnUpdate','Updating, please wait...');
+ try{let r=await db.from('teachers').update(teacherRecord())
+   .eq('teacherid',current.teacherid).eq('schoolid',mySchoolId()).eq('section',mySection()).select().single();
+  if(r.error)throw r.error;await refreshTeachers();show(r.data);alert('Teacher updated successfully');}
+ catch(x){alert(x.message)}finally{clearBusy('btnUpdate');}}
+async function deleteTeacher(){
+ if(!requireRegisterAccess())return;
+ if(!current||busy)return alert("Search a teacher first");
+ if(!confirm("Delete "+current.teachername+"?"))return;
+ setBusy(null,'');
+ try{
+  let c=await db.from('classteachers')
+   .update({isactive:false,dateleft:new Date().toISOString().slice(0,10)})
+   .eq('teacherid',current.teacherid).eq('schoolid',mySchoolId());
+  if(c.error)throw c.error;
+  let r=await db.from('teachers').update({isdeleted:true,isactive:false,canlogin:false})
+   .eq('teacherid',current.teacherid).eq('schoolid',mySchoolId()).eq('section',mySection());
+  if(r.error)throw r.error;
+  await refreshTeachers();await loadClassList();alert("Teacher deleted");newTeacher();}
+ catch(x){alert(x.message)}finally{clearBusy(null);}}
+/* CLASS TEACHER TAB */
+function classButtons(){
+ let hasStream=!!$('cstream').value;
+ $('btnClassSave').disabled=busy||!canManageTeachers()||!(classMode==='new'&&hasStream);
+ $('btnClassEdit').disabled=busy||!canManageTeachers()||!(classMode==='locked');
+ $('btnClassUpdate').disabled=busy||!canManageTeachers()||!(classMode==='editing'&&hasStream);
+ $('btnClassRemove').disabled=busy||!canManageTeachers()||!(classMode==='locked'||classMode==='editing');
+ let locked=classMode==='locked';
+ classIds.forEach(id=>$(id).disabled=locked);
+ $('clevel').disabled=true;
+ if(!locked)$('cpathway').disabled=(myLevel()!==4);}
+function loadClassTeachers(sel=""){
+ fill('cteacher',teachers,'teacherid','teachername');$('cteacher').value=sel||"";}
+function loadClassGrades(){
+ let lv=myLevel();
+ let rows=grades.filter(g=>lv===1?[1,2].includes(g.levelid):g.levelid===lv);
+ fill('cgrade',rows,'gradeid','gradename');
+ $('cpathway').value="";$('cpathway').disabled=(lv!==4);
+ fill('cstream',[],'streamid','streamname');loadClassTeachers();
+ classMode='new';originalClass=null;cPage=0;
+ $('cmsg').textContent=lv===4?"Select Academic Year, Grade, Pathway, then Stream.":"Select Academic Year, Grade, then Stream.";
+ classButtons();renderClassList();}
+async function loadClassStreams(){
+ if(!$('cgrade').value){fill('cstream',[],'streamid','streamname');classButtons();renderClassList();return}
+ if(myLevel()===4&&!$('cpathway').value){
+  fill('cstream',[],'streamid','streamname',"Select Pathway first");classButtons();renderClassList();return;}
+ let rows=streamsAll.filter(s=>s.gradeid==$('cgrade').value&&
+  (myLevel()!==4||s.pathwayid==$('cpathway').value));
+ fill('cstream',rows,'streamid','streamname');
+ $('cteacher').value="";classMode=classMode==='editing'?'editing':'new';cPage=0;
+ $('cmsg').textContent="Select Stream.";classButtons();renderClassList();}
+$('cgrade').onchange=loadClassStreams;
+$('cpathway').onchange=loadClassStreams;
+$('cstream').onchange=async()=>{await checkStream();cPage=0;renderClassList();};
+async function checkStream(){
+ if(!$('cstream').value||!$('cyear').value){classButtons();return}
+ let r=await db.from('classteachers').select('*').eq('schoolid',mySchoolId())
+  .eq('section',mySection()).eq('academicyearid',+$('cyear').value)
+  .eq('gradeid',$('cgrade').value).eq('streamid',$('cstream').value)
+  .eq('isactive',true).eq('isdeleted',false)
+  .order('classteacherid',{ascending:false}).limit(1);
+ if(r.error)return alert(r.error.message);
+ let row=r.data&&r.data.length?r.data[0]:null;
+ if(row&&(!originalClass||row.classteacherid!==originalClass.classteacherid)){
+  if(classMode==='editing'){
+   $('cmsg').textContent="That stream already has a Class Teacher. Choose another stream.";
+   $('btnClassUpdate').disabled=true;return;}
+  originalClass=row;classMode='locked';
+  loadClassTeachers(row.teacherid);
+  let t=teachers.find(x=>x.teacherid===row.teacherid);
+  $('cmsg').textContent="Class Teacher: "+(t?t.teachername:row.teacherid)+" (locked, click EDIT to change)";
+ }else{
+  if(classMode!=='editing'){classMode='new';originalClass=null;$('cteacher').value="";
+   $('cmsg').textContent="No Class Teacher for this stream. Select Teacher, click SAVE CLASS TEACHER.";}
+  else $('cmsg').textContent="Select Teacher, click UPDATE CLASS TEACHER.";
+ }
+ classButtons();}
+function editClass(){
+ if(!requireClassAccess())return;
+ if(classMode!=='locked')return;
+ classMode='editing';$('cmsg').textContent="Unlocked. Change Year/Grade/Pathway/Stream/Teacher, click UPDATE CLASS TEACHER.";
+ classButtons();}
+function resetClass(reload=true){
+ let year=$('cyear').value;
+ classMode='new';originalClass=null;
+ ['cgrade','cpathway','cstream','cteacher'].forEach(id=>$(id).value="");
+ $('cyear').value=year;
+ fill('cstream',[],'streamid','streamname');loadClassGrades();$('cyear').value=year;
+ cPage=0;$('cmsg').textContent="Select Academic Year, Grade, Pathway if Senior, then Stream.";
+ classButtons();if(reload)renderClassList();}
+async function activeTermForYear(yearId){
+ let r=await db.from('terms').select('*')
+  .eq('academicyearid',yearId)
+  .order('termnumber');
+ if(r.error)throw r.error;
+ if(!r.data||!r.data.length)
+  throw new Error('No Term found for selected Academic Year');
+ return r.data.find(t=>t.isactive)||r.data[0];
+}
+async function writeClass(isUpdate){
+ if(!requireClassAccess())
+  throw new Error('Only Headteacher, Principal, Senior Master/Mistress or Deputy can assign class teachers');
+ if(!$('cyear').value)return alert("Select Academic Year");
+ if(!$('cgrade').value||!$('cstream').value)return alert("Select Grade and Stream");
+ if(myLevel()===4&&!$('cpathway').value)return alert("Select Pathway");
+ if(!$('cteacher').value)return alert("Select Class Teacher");
+ let tid=+$('cteacher').value;
+ let term=await activeTermForYear(+$('cyear').value);
+
+ let taken=await db.from('classteachers').select('*').eq('schoolid',mySchoolId())
+  .eq('section',mySection()).eq('academicyearid',+$('cyear').value)
+  .eq('gradeid',$('cgrade').value).eq('streamid',$('cstream').value)
+  .eq('isactive',true).eq('isdeleted',false).neq('teacherid',tid);
+ if(taken.error)throw taken.error;
+ if(taken.data&&taken.data.length&&(!originalClass||taken.data[0].classteacherid!==originalClass.classteacherid))
+  throw new Error("That stream already has a Class Teacher for this year");
+
+ if(originalClass){
+  let old=await db.from('classteachers')
+   .update({isactive:false,dateleft:new Date().toISOString().slice(0,10)})
+   .eq('classteacherid',originalClass.classteacherid).eq('schoolid',mySchoolId());
+  if(old.error)throw old.error;
+ }
+
+ let previous=await db.from('classteachers')
+  .update({isactive:false,dateleft:new Date().toISOString().slice(0,10)})
+  .eq('teacherid',tid).eq('schoolid',mySchoolId()).eq('section',mySection())
+  .eq('academicyearid',+$('cyear').value).eq('isactive',true).eq('isdeleted',false);
+ if(previous.error)throw previous.error;
+
+ let r=await db.from('classteachers').insert({
+  schoolid:mySchoolId(),
+  section:mySection(),
+  academicyearid:+$('cyear').value,
+  termid:term.termid,
+  dateappointed:new Date().toISOString().slice(0,10),
+  teacherid:tid,
+  gradeid:+$('cgrade').value,
+  streamid:+$('cstream').value,
+  isactive:true,
+  isdeleted:false})
+  .select().single();
+ if(r.error)throw r.error;
+ originalClass=r.data;classMode='locked';
+ $('cmsg').textContent="Class Teacher saved and locked. Click EDIT to change.";
+ await loadClassList();}
+async function saveClass(){
+ if(!requireClassAccess())return;
+ if(busy)return;
+ setBusy('btnClassSave','Saving Class Teacher, please wait...');
+ try{await writeClass(false);alert("Class Teacher saved successfully");}
+ catch(x){alert(x.message)}finally{clearBusy('btnClassSave');}}
+async function updateClass(){
+ if(!requireClassAccess())return;
+ if(busy)return;
+ setBusy('btnClassUpdate','Updating Class Teacher, please wait...');
+ try{await writeClass(true);alert("Class Teacher updated successfully");}
+ catch(x){alert(x.message)}finally{clearBusy('btnClassUpdate');}}
+async function removeClass(){
+ if(!requireClassAccess())return;
+ if(busy||!originalClass)return;
+ if(!confirm("Remove Class Teacher from this stream?"))return;
+ setBusy('btnClassRemove','Removing, please wait...');
+ try{let r=await db.from('classteachers')
+   .update({isactive:false,dateleft:new Date().toISOString().slice(0,10)})
+   .eq('classteacherid',originalClass.classteacherid).eq('schoolid',mySchoolId());
+  if(r.error)throw r.error;originalClass=null;classMode='new';$('cteacher').value="";
+  $('cmsg').textContent="Removed. Select Teacher, click SAVE CLASS TEACHER.";
+  await loadClassList();alert("Class Teacher removed");}
+ catch(x){alert(x.message)}finally{clearBusy('btnClassRemove');}}
+async function loadClassList(){
+ if(!$('cyear').value){classRows=[];renderClassList();return}
+ let r=await db.from('classteachers').select('*').eq('schoolid',mySchoolId())
+  .eq('section',mySection()).eq('academicyearid',+$('cyear').value)
+  .eq('isactive',true).eq('isdeleted',false);
+ if(r.error)return alert(r.error.message);
+ classRows=(r.data||[]).map(x=>{
+  let t=teachers.find(t=>t.teacherid===x.teacherid)||{};
+  return{...x,teachername:t.teachername||'',tscno:t.tscno||'',
+   gradename:gradeName(x.gradeid),streamname:streamName(x.streamid)};})
+  .sort((a,b)=>a.gradeid-b.gradeid||a.streamname.localeCompare(b.streamname));
+ renderClassList();}
+function filteredClass(){
+ return classRows.filter(x=>
+  (!$('cgrade').value||x.gradeid==$('cgrade').value)&&
+  (!$('cstream').value||x.streamid==$('cstream').value));}
+function renderClassList(){
+ let rows=filteredClass(),page=rows.slice(cPage*10,cPage*10+10);
+ $('classList').innerHTML=page.length?page.map((x,i)=>`<tr>
+ <td>${cPage*10+i+1}</td><td>${esc(x.teachername)}</td><td>${esc(x.tscno)}</td>
+ <td>${esc(x.gradename)}</td><td>${esc(x.streamname)}</td></tr>`).join('')
+ :'<tr><td colspan="5">No Class Teachers for this year.</td></tr>';
+ pager('classPager',cPage,rows.length,'cGo');}
+/* PRINT */
+function printHtml(title,scope,heads,rows,widths){
+ let school=currentSchool||{};
+ return `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>
+ body{font-family:Arial,sans-serif;color:#17233b;padding:24px}
+ h1{text-align:center;margin:0;color:#08265c}h2{text-align:center;margin:6px 0;color:#333}
+ p{text-align:center;color:#555}table{width:100%;border-collapse:collapse;margin-top:18px;font-size:13px}
+ th{background:#0f2a5c;color:#fff}th,td{border:1px solid #d0d7e6;padding:7px;text-align:left}
+ .foot{margin-top:14px;font-weight:bold}</style></head><body>
+ <h1>${esc(school.schoolname||'School')}</h1><h2>${esc(title)}</h2>
+ <p>${esc(scope)} ${school.motto?'| '+esc(school.motto):''}</p>
+ <table><thead><tr>${heads.map((h,i)=>`<th style="width:${widths[i]}%">${esc(h)}</th>`).join('')}</tr></thead>
+ <tbody>${rows.map((r,i)=>`<tr><td>${i+1}</td>${r.map(c=>`<td>${esc(c??'')}</td>`).join('')}</tr>`).join('')}</tbody></table>
+ <div class="foot">Total: ${rows.length}</div></body></html>`;}
+function openPrint(title,html){
+ $('printTitle').textContent=title;$('printModal').style.display='block';
+ let f=$('printFrame');f.srcdoc=html;}
+function closePrint(){$('printModal').style.display='none'}
+function doPrint(){$('printFrame').contentWindow.focus();$('printFrame').contentWindow.print();}
+async function printTeachers(){
+ if(busy)return;setBusy('btnPrintTeacher','EXPORTING, PLEASE WAIT...');
+ try{await refreshTeachers();let rows=filteredTeachers();
+  if(!rows.length)return alert('No teachers to print');
+  openPrint('Registered Teachers',printHtml('REGISTERED TEACHERS',sectionShort[mySection()]+' Section',
+   ['No.','Teacher Name','TSC Number','Phone','Level','Subject 1','Subject 2'],
+   rows.map(t=>[t.teachername,t.tscno,t.phonenumber,t.levelnames||levelName(t.levelid),subjName(t.subjectid1),subjName(t.subjectid2)]),
+   [6,28,15,15,12,12,12]));}
+ catch(x){alert(x.message)}finally{clearBusy('btnPrintTeacher');}}
+async function printClassTeachers(){
+ if(busy)return;setBusy('btnPrintClass','EXPORTING, PLEASE WAIT...');
+ try{await refreshTeachers();await loadClassList();let rows=filteredClass();
+  if(!rows.length)return alert('No class teachers to print');
+  let scope=[sectionShort[mySection()]+' Section',
+   $('cyear').selectedOptions[0]?.textContent||'',
+   $('cgrade').value?gradeName($('cgrade').value):'',
+   $('cstream').value?'Stream: '+streamName($('cstream').value):''].filter(Boolean).join('  |  ');
+  openPrint('Class Teachers List',printHtml('CLASS TEACHERS LIST',scope,
+   ['No.','Teacher Name','TSC Number','Grade','Stream'],
+   rows.map(x=>[x.teachername,x.tscno,x.gradename,x.streamname]),[8,40,22,15,15]));}
+ catch(x){alert(x.message)}finally{clearBusy('btnPrintClass');}}
+displaySchool(currentSchool);
+loadBase();
+</script></body></html>

@@ -1,0 +1,610 @@
+﻿<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Banati - Exams and Marks</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box;font-family:Arial,sans-serif}body{margin:0;background:#f4f6fb;color:#17233b}
+header{background:#0f2a5c;color:#fff;padding:16px 20px;display:flex;justify-content:space-between}header a{color:#fff;text-decoration:none}
+main{max-width:1100px;margin:auto;padding:20px}.card{background:#fff;border-radius:16px;padding:20px;box-shadow:0 2px 10px rgba(0,0,0,.06)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px}
+label{display:block;margin:12px 0 5px;font-weight:bold;font-size:14px}input,select{width:100%;padding:11px;border:1px solid #d0d7e6;border-radius:8px}
+input[type=checkbox]{width:auto}select:disabled{background:#eef2f8;color:#17233b;font-weight:bold}
+.buttons{margin:15px 0;display:flex;gap:10px;flex-wrap:wrap}button{padding:12px 16px;border:0;border-radius:8px;cursor:pointer;background:#e8edf7}
+button:disabled{opacity:.45;cursor:not-allowed}
+.save{background:#159947;color:#fff}.primary{background:#0f2a5c;color:#fff}.exit{background:#d92d20;color:#fff}
+.editon{background:#00008b;color:#fff}.req{color:red}
+.printraw{background:#808080;color:#fff}.printraw.ready{background:#159947;color:#fff}
+.printblank{background:#159947;color:#fff}
+.tabs{display:flex;gap:10px;margin-bottom:15px}.tabs button{flex:1;font-weight:bold}.tabs .on{background:#0f2a5c;color:#fff}
+table{width:100%;border-collapse:collapse;margin-top:20px;font-size:14px}th,td{padding:8px;border-bottom:1px solid #e3e8f2;text-align:left}
+th{background:#0f2a5c;color:#fff}td input{padding:8px}
+#loadMsg{display:none;color:#159947;font-weight:bold;margin:10px 0}
+.pager{display:flex;gap:10px;align-items:center;margin-top:12px}.pager button{padding:10px 16px}
+#roleMsg{padding:12px;border-radius:8px;background:#eff6ff;margin-bottom:10px;font-weight:bold}
+#pubMsg{display:none;padding:12px;border-radius:8px;margin-bottom:14px;font-weight:bold}
+#pubMsg.draft{background:#fef3c7;color:#92400e}
+#pubMsg.published{background:#fee2e2;color:#991b1b}
+#pubMsg.unlocked{background:#dcfce7;color:#166534}
+#pubMsg.unknown{background:#fee2e2;color:#991b1b}
+#preview{display:none;position:fixed;inset:0;background:#fff;z-index:99;overflow:auto;padding:16px}
+.pvbar{display:flex;justify-content:space-between;gap:10px;margin-bottom:14px}
+.pvprint{background:#159947;color:#fff}.pvclose{background:#d92d20;color:#fff}
+.sheet h2,.sheet h3{text-align:center;color:#0f2a5c}.sheet p{white-space:pre-line;font-weight:bold}
+@media print{body>*{display:none}#preview{display:block!important;position:static}.pvbar{display:none}}
+</style></head><body>
+<header><b>BANATI</b><a href="dashboard.html">&lt; Back to Dashboard</a></header>
+<main>
+<div id="roleMsg">Checking login...</div>
+<div id="pubMsg"></div>
+<div class="tabs">
+<button id="tabExam" class="on" onclick="showForm('exam')">EXAMS</button>
+<button id="tabMarks" onclick="showForm('marks')">ENTER MARKS</button>
+</div>
+<div class="card" id="formExam"><h2>ADD / EDIT EXAM</h2>
+<div class="grid">
+<div><label>Level <span class="req">*</span></label><select id="levelExam"></select></div>
+<div><label>Grade <span class="req">*</span></label><select id="gradeExam"></select></div>
+<div><label>Academic Year (Active)</label><select id="yearExam" disabled></select></div>
+<div><label>Term (Active)</label><select id="termExam" disabled></select></div>
+<div><label>Exam Name <span class="req">*</span></label><input id="newExam"></div>
+<div><label>Max Score</label><input id="maxScore" type="number" step="0.01" value="100"></div>
+<div><label>Exam Date</label><input id="examDate" type="date"></div>
+<div><label>Is End Term</label><input id="isEndTerm" type="checkbox"></div>
+</div>
+<div class="buttons">
+<button class="save" id="btnAddExam" onclick="addExam()">ADD EXAM</button>
+<button class="primary" id="btnUpdateExam" onclick="updateExam()" disabled>UPDATE EXAM</button>
+<button class="exit" onclick="location.href='dashboard.html'">EXIT</button>
+</div></div>
+<div class="card" id="formMarks" style="display:none"><h2>ENTER MARKS</h2>
+<div class="grid">
+<div><label>Level <span class="req">*</span></label><select id="level"></select></div>
+<div><label>Academic Year (Active)</label><select id="academicyear" disabled></select></div>
+<div><label>Term (Active)</label><select id="term" disabled></select></div>
+<div><label>Grade <span class="req">*</span></label><select id="grade"></select></div>
+<div><label>Stream <span class="req">*</span></label><select id="stream"></select></div>
+<div><label>Exam <span class="req">*</span></label><select id="exam"></select></div>
+<div><label>Subject <span class="req">*</span></label><select id="subject"></select></div>
+</div>
+<div class="buttons">
+<button id="btnEditMarks" onclick="toggleEditMarks()">EDIT MARKS</button>
+<button id="btnEditExam" onclick="editExam()">EDIT EXAM</button>
+<button class="save" id="btnSave" onclick="saveMarks()" disabled>SAVE MARKS</button>
+<button class="primary" id="btnUpdateMarks" onclick="updateMarks()" disabled>UPDATE MARKS</button>
+<button class="printraw" id="btnPrintRaw" onclick="printRaw()" disabled>PRINT RAW SUBJECT MARKS</button>
+<button class="printblank" id="btnPrintBlank" onclick="printBlank()">PRINT BLANK MARKSHEET</button>
+<button class="exit" onclick="location.href='dashboard.html'">EXIT</button>
+</div>
+<div id="loadMsg">Loading learners please wait...</div>
+<table><thead><tr><th>No.</th><th>Adm/Assessment No</th><th>Name</th><th>Score</th><th>%</th><th>Grade</th><th>Points</th><th>Remark</th></tr></thead>
+<tbody id="rows"><tr><td colspan="8">Select Level, Grade, Stream, Exam, then Subject last</td></tr></tbody></table>
+<div class="pager">
+<button type="button" id="btnPrev" onclick="page--;render()" disabled>Back</button>
+<span id="pageInfo">Page 1 of 1</span>
+<button type="button" id="btnNext" onclick="page++;render()" disabled>Next</button>
+</div></div>
+</main>
+<div id="preview">
+<div class="pvbar"><b id="pvTitle"></b>
+<div><button class="pvprint" onclick="window.print()">PRINT / SAVE PDF</button>
+<button class="pvclose" onclick="$('preview').style.display='none'">CLOSE</button></div>
+</div>
+<div class="sheet" id="pvBody"></div>
+</div>
+<script>
+const SUPABASE_URL="https://qtzmstwfvmglttnlxolu.supabase.co";
+const SUPABASE_ANON_KEY="sb_publishable_0tyt37Aj_woa9DlFNkB6YA_-l74ZuJI";
+const db=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+const $=id=>document.getElementById(id);
+const sectionNames={1:'Primary',2:'Junior',3:'Senior'};
+const dosRoles=['Director of Studies','Deputy Director of Studies'];
+const deputyRoles=['Deputy Principal Academics','Deputy Principal Administration','Deputy Headteacher'];
+const headRoles=['Super Admin','Head of Institution','Chief Principal','Principal','Senior Headteacher','Headteacher'];
+let currentUser=null,myAllocations=[],myClasses=[],hasDOS=false;
+let publication=null,pubStatus='draft',pubLocked=false,pubError='';
+try{currentUser=JSON.parse(localStorage.getItem('banatiUser')||'null')}catch(e){}
+function mySchoolId(){return currentUser.schoolid}
+function mySection(){return +currentUser.section}
+function isDOS(){return dosRoles.includes(currentUser.role)}
+function isDeputy(){return deputyRoles.includes(currentUser.role)}
+function isSeniorTeacher(){return currentUser.role==='Senior Teacher'}
+function isFallback(){return (isSeniorTeacher()||isDeputy())&&!hasDOS}
+function canManageExam(){return isDOS()||isFallback()}
+function canViewAll(){return isDOS()||headRoles.includes(currentUser.role)||deputyRoles.includes(currentUser.role)||isSeniorTeacher()}
+function isClassTeacherHere(){
+ return myClasses.some(c=>c.gradeid==$('grade').value&&c.streamid==$('stream').value&&c.academicyearid==$('academicyear').value&&c.termid==$('term').value);
+}
+function canEditSubject(subjectid){
+ if(pubLocked)return false;
+ if(isDOS()||isFallback())return true;
+ if(!currentUser.teacherid)return false;
+ return myAllocations.some(a=>a.subjectid==subjectid&&a.gradeid==$('grade').value&&a.streamid==$('stream').value&&a.academicyearid==$('academicyear').value&&a.termid==$('term').value);
+}
+function canViewSubject(subjectid){
+ if(isDOS()||isFallback())return true;
+ if(!currentUser.teacherid)return canViewAll();
+ let allocated=myAllocations.some(a=>a.subjectid==subjectid&&a.gradeid==$('grade').value&&a.streamid==$('stream').value&&a.academicyearid==$('academicyear').value&&a.termid==$('term').value);
+ return canViewAll()||isClassTeacherHere()||allocated;
+}
+let grading=[],exams=[],grid=[],editExamID=0,subjects=[],isEditMode=false,lastPrint=null,page=0;
+const PAGE_SIZE=10;
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function showForm(f){
+ if(f==='exam'&&!canManageExam()){alert('Only DOS, or Senior Teacher/Deputy in absence of DOS, can add/edit exams.');f='marks'}
+ $('formExam').style.display=f==='exam'?'block':'none';
+ $('formMarks').style.display=f==='marks'?'block':'none';
+ $('tabExam').className=f==='exam'?'on':'';$('tabMarks').className=f==='marks'?'on':'';
+}
+function fill(id,rows,val,txt){
+ $(id).innerHTML='<option value="">Select</option>'+rows.map(r=>`<option value="${r[val]}">${esc(r[txt])}</option>`).join('');
+}
+function selText(id){let s=$(id);return s.value?s.options[s.selectedIndex].text:''}
+function showPublication(){
+ let el=$('pubMsg');
+ if(!$('exam').value){el.style.display='none';return}
+ el.style.display='block';el.className=pubStatus;
+ if(pubStatus==='published')
+  el.textContent='🔒 RESULTS PUBLISHED: Marks are locked. DOS, or Senior Teacher/Deputy in absence of DOS, must unlock from Dashboard.';
+ else if(pubStatus==='unlocked')
+  el.textContent='🔓 RESULTS UNLOCKED until '+new Date(publication.unlockexpiresat).toLocaleString()+'. Reason: '+(publication.unlockreason||'');
+ else if(pubStatus==='unknown')
+  el.textContent='🔒 PUBLICATION CHECK FAILED: Marks locked. Confirm result_publications table and RLS. '+pubError;
+ else el.textContent='📝 DRAFT: Marks can be entered and edited.';
+}
+async function loadPublication(examid,gradeid){
+ publication=null;pubStatus='draft';pubLocked=false;pubError='';
+ examid=examid||$('exam').value;gradeid=gradeid||$('grade').value;
+ if(!examid||!gradeid){showPublication();return true}
+ let r=await db.from('result_publications').select('*')
+  .eq('schoolid',mySchoolId()).eq('examid',examid).eq('gradeid',gradeid).limit(1);
+ if(r.error){
+  pubStatus='unknown';pubLocked=true;pubError=r.error.message;
+ }else if(r.data&&r.data.length){
+  publication=r.data[0];
+  pubStatus=publication.status||'draft';
+  if(pubStatus==='published')pubLocked=true;
+  if(pubStatus==='unlocked'){
+   if(!publication.unlockexpiresat||new Date(publication.unlockexpiresat)<=new Date()){
+    pubStatus='published';pubLocked=true;
+   }
+  }
+ }
+ showPublication();refreshButtons();
+ return !pubLocked;
+}
+function refreshButtons(){
+ let editable=$('subject').value&&canEditSubject($('subject').value);
+ $('btnSave').disabled=isEditMode||!grid.length||!editable;
+ $('btnUpdateMarks').disabled=!isEditMode||!grid.length||!editable;
+ $('btnEditMarks').disabled=pubLocked;
+ $('btnEditMarks').className=isEditMode?'editon':'';
+ $('btnPrintRaw').disabled=!lastPrint;
+ $('btnPrintRaw').className='printraw'+(lastPrint?' ready':'');
+ $('btnEditExam').disabled=!canManageExam()||pubLocked;
+ $('tabExam').disabled=!canManageExam();
+}
+function renderPager(){
+ let pages=Math.max(1,Math.ceil(grid.length/PAGE_SIZE));
+ if(page>=pages)page=pages-1;if(page<0)page=0;
+ $('pageInfo').textContent='Page '+(page+1)+' of '+pages+' ('+grid.length+' learners)';
+ $('btnPrev').disabled=page===0;$('btnNext').disabled=page>=pages-1;
+}
+function clearGrid(msg){
+ grid=[];page=0;
+ $('rows').innerHTML=`<tr><td colspan="8">${esc(msg||'Select Subject')}</td></tr>`;
+ renderPager();refreshButtons();
+}
+async function loadAuthority(){
+ let r=await db.from('headsofinstitutions').select('*')
+  .eq('schoolid',mySchoolId()).eq('section',mySection())
+  .eq('isactive',true).eq('canlogin',true);
+ let today=new Date().toISOString().slice(0,10);
+ let admins=(r.data||[]).filter(x=>!x.dateleft||x.dateleft>=today);
+ hasDOS=admins.some(x=>x.role==='Director of Studies'||x.title==='Director of Studies');
+}
+async function loadAccess(){
+ if(!currentUser||!currentUser.schoolid||!currentUser.section){location.href='login.html';return false}
+ await loadAuthority();
+ if(currentUser.teacherid){
+  let results=await Promise.all([
+   db.from('subjectteachers').select('subjectid,gradeid,streamid,academicyearid,termid')
+    .eq('teacherid',currentUser.teacherid).eq('isactive',true).eq('isdeleted',false),
+   db.from('classteachers').select('gradeid,streamid,academicyearid,termid')
+    .eq('schoolid',mySchoolId()).eq('section',mySection())
+    .eq('teacherid',currentUser.teacherid).eq('isactive',true).eq('isdeleted',false)
+  ]);
+  myAllocations=results[0].data||[];
+  myClasses=results[1].data||[];
+ }
+ let mode=isDOS()?'DOS: exams and section marks'
+  :isFallback()?'No active DOS: acting DOS rights for exams, marks and publication'
+  :canViewAll()?'View section, edit own allocated subjects'
+  :myClasses.length?'Class Teacher: view own class marks, edit own allocated subjects'
+  :'Own allocated subjects only';
+ $('roleMsg').textContent=(currentUser.name||'')+' - '+(currentUser.role||'')+' - '+sectionNames[mySection()]+' Section - '+mode;
+ if(!canManageExam())showForm('marks');
+ return true;
+}
+async function loadActiveYearTerm(){
+ let y=await db.from('academicyears').select('*').eq('isactive',true).order('academicyearid');
+ if(y.error)throw y.error;
+ let years=y.data||[];
+ fill('academicyear',years,'academicyearid','yearname');
+ fill('yearExam',years,'academicyearid','yearname');
+ if(!years.length)return;
+ $('academicyear').value=years[0].academicyearid;
+ $('yearExam').value=years[0].academicyearid;
+ let t=await db.from('terms').select('*').eq('academicyearid',years[0].academicyearid).eq('isactive',true).order('termnumber');
+ if(t.error)throw t.error;
+ let terms=t.data||[];
+ fill('term',terms,'termid','termname');
+ fill('termExam',terms,'termid','termname');
+ if(!terms.length)return;
+ $('term').value=terms[0].termid;
+ $('termExam').value=terms[0].termid;
+}
+async function gradesFor(levelId,gradeId){
+ fill(gradeId,[],'gradeid','gradename');if(!$(levelId).value)return;
+ let g=await db.from('grades').select('*').eq('levelid',$(levelId).value).order('gradeid');
+ fill(gradeId,g.data||[],'gradeid','gradename');
+}
+async function loadBase(){
+ let accessPromise=loadAccess();
+ let yearPromise=loadActiveYearTerm().catch(e=>console.error(e));
+ let levelPromise=db.from('levels').select('levelid,levelname,sectionorder,isdeleted')
+  .eq('sectionorder',currentUser?mySection():0).order('levelid');
+ let gradingPromise=db.from('gradingsystem').select('*').order('minscore',{ascending:false});
+ if(!await accessPromise)return;
+ await yearPromise;
+ let l=await levelPromise;
+ let levels=(l.data||[]).filter(x=>!x.isdeleted);
+ fill('level',levels,'levelid','levelname');
+ fill('levelExam',levels,'levelid','levelname');
+ let g=await gradingPromise;
+ grading=g.data||[];
+ ['grade','gradeExam'].forEach(id=>fill(id,[],'gradeid','gradename'));
+ fill('exam',[],'examid','examname');
+ fill('stream',[],'streamid','streamname');
+ fill('subject',[],'subjectid','subjectname');
+ $('examDate').value=new Date().toISOString().slice(0,10);
+ renderPager();refreshButtons();
+}
+$('levelExam').onchange=()=>gradesFor('levelExam','gradeExam');
+async function refreshExams(){
+ fill('exam',[],'examid','examname');exams=[];
+ fill('subject',[],'subjectid','subjectname');clearGrid();
+ publication=null;pubStatus='draft';pubLocked=false;showPublication();
+ if(!['level','academicyear','term','grade'].every(id=>$(id).value))return;
+ let e=await db.from('exams').select('*').eq('levelid',$('level').value)
+  .eq('gradeid',$('grade').value).eq('academicyearid',$('academicyear').value)
+  .eq('termid',$('term').value).eq('isdeleted',false).order('examname');
+ exams=(e.data||[]).filter(x=>(!x.schoolid||x.schoolid==mySchoolId())&&(!x.section||x.section==mySection()));
+ fill('exam',exams,'examid','examname');
+}
+$('exam').onchange=async()=>{
+ lastPrint=null;isEditMode=false;
+ await loadPublication();
+ await refreshSubjects();
+};
+function examData(){
+ let max=parseFloat($('maxScore').value);if(!max||max<=0)max=100;
+ return{examname:$('newExam').value.trim(),levelid:+$('levelExam').value,
+  gradeid:+$('gradeExam').value,academicyearid:+$('yearExam').value,termid:+$('termExam').value,
+  schoolid:mySchoolId(),section:mySection(),
+  examdate:$('examDate').value||new Date().toISOString().slice(0,10),
+  maxscore:max,isendterm:$('isEndTerm').checked,isdeleted:false};
+}
+async function duplicateExam(name,excludeId){
+ let q=db.from('exams').select('*').eq('levelid',$('levelExam').value)
+  .eq('gradeid',$('gradeExam').value).eq('academicyearid',$('yearExam').value)
+  .eq('termid',$('termExam').value).eq('examname',name).eq('isdeleted',false);
+ if(excludeId)q=q.neq('examid',excludeId);
+ let r=await q;if(r.error)throw r.error;
+ return (r.data||[]).some(x=>(!x.schoolid||x.schoolid==mySchoolId())&&(!x.section||x.section==mySection()));
+}
+function clearExamForm(){
+ $('newExam').value='';$('isEndTerm').checked=false;$('maxScore').value=100;
+ $('examDate').value=new Date().toISOString().slice(0,10);
+ editExamID=0;$('btnUpdateExam').disabled=true;$('btnAddExam').disabled=!canManageExam();
+}
+async function addExam(){
+ if(!canManageExam())return alert('Only DOS, or Senior Teacher/Deputy in absence of DOS, can add exams.');
+ if(!$('levelExam').value)return alert('Select Level for exam first');
+ if(!$('gradeExam').value)return alert('Select Grade for exam first');
+ if(!$('yearExam').value)return alert('No active Academic Year');
+ if(!$('termExam').value)return alert('No active Term');
+ if(!$('newExam').value.trim())return alert('Type exam name');
+ try{
+  if(await duplicateExam($('newExam').value.trim(),0)){
+   alert('This exam already exists for this Level + Grade + Active Year + Active Term.');return;
+  }
+  let r=await db.from('exams').insert(examData());if(r.error)throw r.error;
+  let name=$('newExam').value.trim();clearExamForm();await refreshExams();
+  alert('Exam added: '+name);
+ }catch(e){alert(e.message)}
+}
+async function editExam(){
+ if(!canManageExam())return alert('Only DOS, or Senior Teacher/Deputy in absence of DOS, can edit exams.');
+ if(!$('exam').value)return alert('Select an exam to edit first');
+ await loadPublication();
+ if(pubLocked)return alert('BLOCKED: Results are published. Unlock first from Dashboard.');
+ let e=exams.find(x=>x.examid==$('exam').value);if(!e)return;
+ editExamID=e.examid;$('newExam').value=e.examname;
+ $('isEndTerm').checked=!!e.isendterm;$('maxScore').value=e.maxscore??100;
+ $('examDate').value=e.examdate||new Date().toISOString().slice(0,10);
+ $('levelExam').value=e.levelid;await gradesFor('levelExam','gradeExam');
+ $('gradeExam').value=e.gradeid;
+ $('yearExam').value=e.academicyearid;$('termExam').value=e.termid;
+ $('btnUpdateExam').disabled=false;$('btnAddExam').disabled=true;showForm('exam');
+}
+async function updateExam(){
+ if(!canManageExam())return alert('Only DOS, or Senior Teacher/Deputy in absence of DOS, can edit exams.');
+ if(!editExamID)return alert('Click Edit first');
+ if(!$('newExam').value.trim())return alert('Exam name cannot be blank');
+ try{
+  await loadPublication(editExamID,$('gradeExam').value);
+  if(pubLocked)return alert('BLOCKED: Results are published. Unlock first from Dashboard.');
+  if(await duplicateExam($('newExam').value.trim(),editExamID)){
+   alert('Another exam with this name already exists.');return;
+  }
+  let d=examData();
+  delete d.levelid;delete d.gradeid;delete d.academicyearid;delete d.termid;delete d.isdeleted;
+  let r=await db.from('exams').update(d).eq('examid',editExamID);
+  if(r.error)throw r.error;
+  let id=editExamID;clearExamForm();await refreshExams();
+  $('exam').value=id;await loadPublication();await refreshSubjects();
+  alert('Exam updated');
+ }catch(e){alert(e.message)}}
+
+$('level').onchange=async()=>{
+ lastPrint=null;isEditMode=false;
+ fill('grade',[],'gradeid','gradename');fill('stream',[],'streamid','streamname');
+ fill('subject',[],'subjectid','subjectname');fill('exam',[],'examid','examname');
+ exams=[];subjects=[];publication=null;pubLocked=false;showPublication();clearGrid();
+ if(!$('level').value)return;
+ await gradesFor('level','grade');
+ let s=await db.from('subjects').select('*').eq('levelid',$('level').value).eq('isdeleted',false).order('subjectname');
+ subjects=(s.data||[]).filter(x=>!x.istimetableonly);
+};
+$('grade').onchange=async()=>{
+ lastPrint=null;isEditMode=false;
+ fill('stream',[],'streamid','streamname');fill('subject',[],'subjectid','subjectname');clearGrid();
+ if($('grade').value){
+  let s=await db.from('streams').select('*').eq('gradeid',$('grade').value).eq('isdeleted',false).order('streamname');
+  fill('stream',s.data||[],'streamid','streamname');
+ }
+ await refreshExams();
+};
+$('stream').onchange=()=>{lastPrint=null;refreshSubjects()};
+async function getEnrollments(){
+ let en=await db.from('enrollments').select('*').eq('schoolid',mySchoolId())
+  .eq('academicyearid',$('academicyear').value).eq('levelid',$('level').value)
+  .eq('gradeid',$('grade').value).eq('streamid',$('stream').value).eq('isactive',true);
+ if(en.error)throw en.error;return en.data||[];
+}
+async function eligibleEnrollments(subjectid){
+ let enrollments=await getEnrollments();
+ let subj=subjects.find(x=>x.subjectid==subjectid);
+ if(subj&&!subj.iscompulsory){
+  let ls=await db.from('learnersubjects').select('*')
+   .eq('yearid',$('academicyear').value).eq('gradeid',$('grade').value)
+   .eq('streamid',$('stream').value).eq('subjectid',subjectid);
+  if(ls.error)throw ls.error;
+  let chosen=new Set((ls.data||[]).map(x=>x.learnerid));
+  enrollments=enrollments.filter(e=>chosen.has(e.learnerid));
+ }
+ return enrollments;
+}
+async function refreshSubjects(){
+ fill('subject',[],'subjectid','subjectname');
+ clearGrid(pubLocked?'RESULTS PUBLISHED: Select a subject to view marks':
+  isEditMode?'EDIT MODE: Select a subject to edit':'Select Subject');
+ if(!['level','academicyear','term','grade','stream','exam'].every(id=>$(id).value))return;
+ try{
+  let enrollments=await getEnrollments();
+  if(!enrollments.length){clearGrid('No learners admitted for selected Grade/Stream.');return}
+  let ls=await db.from('learnersubjects').select('*')
+   .eq('yearid',$('academicyear').value).eq('gradeid',$('grade').value).eq('streamid',$('stream').value);
+  if(ls.error)throw ls.error;
+  let mk=await db.from('marks').select('*').eq('examid',$('exam').value)
+   .in('enrollmentid',enrollments.map(e=>e.enrollmentid));
+  if(mk.error)throw mk.error;
+  let marks=mk.data||[],choices=ls.data||[];
+  let visibleSubjects=subjects.filter(s=>canViewSubject(s.subjectid));
+  let available=visibleSubjects.filter(subj=>{
+   let eligible=subj.iscompulsory?enrollments
+    :enrollments.filter(e=>choices.some(c=>c.learnerid==e.learnerid&&c.subjectid==subj.subjectid));
+   if(!eligible.length)return false;
+   let hasMark=e=>marks.some(m=>m.enrollmentid==e.enrollmentid&&m.subjectid==subj.subjectid);
+   if(pubLocked)return eligible.some(hasMark);
+   if(!canEditSubject(subj.subjectid))return eligible.some(hasMark)||!isEditMode;
+   return isEditMode?eligible.some(hasMark):eligible.some(e=>!hasMark(e));
+  });
+  fill('subject',available,'subjectid','subjectname');
+  if(!available.length)clearGrid(
+   pubLocked?'No marks found for published results.':
+   (canViewAll()||isClassTeacherHere())?'No subjects found.'
+   :isEditMode?'No allocated subjects found with marks to edit.'
+   :'No allocated subjects pending marks for this Grade/Stream.');
+ }catch(e){alert(e.message)}
+}
+async function toggleEditMarks(){
+ await loadPublication();
+ if(pubLocked)return alert('BLOCKED: Results are published and marks are locked.');
+ isEditMode=!isEditMode;lastPrint=null;refreshButtons();await refreshSubjects();
+}
+function maxScore(){
+ let e=exams.find(x=>x.examid==$('exam').value);
+ let m=e?parseFloat(e.maxscore):100;return(!m||m<=0)?100:m;
+}
+function toPercent(raw){return Math.round((raw/maxScore())*1000)/10}
+function gradeOf(pct){return grading.find(g=>pct>=+g.minscore&&pct<=+g.maxscore)||null}
+function currentContext(){
+ return{subjectid:+$('subject').value,subjectname:selText('subject'),
+  examid:+$('exam').value,examname:selText('exam'),maxscore:maxScore(),
+  grade:selText('grade'),stream:selText('stream'),term:selText('term'),year:selText('academicyear')};
+}
+$('subject').addEventListener('change',()=>{
+ if(['level','academicyear','term','grade','stream','exam','subject'].every(id=>$(id).value))loadLearners();
+});
+async function loadLearners(){
+ $('loadMsg').style.display='block';
+ $('btnSave').disabled=true;$('btnUpdateMarks').disabled=true;
+ try{
+  await loadPublication();
+  let enrollments=await eligibleEnrollments($('subject').value);
+  let ids=enrollments.map(e=>e.learnerid);
+  let lr={data:Array()};
+  if(ids.length){
+   lr=await db.from('learners').select('learnerid,admno,firstname,lastname,othernames')
+    .eq('schoolid',mySchoolId()).in('learnerid',ids);
+  }
+  if(lr.error)throw lr.error;
+  let lm={};(lr.data||[]).forEach(x=>lm[x.learnerid]=x);
+  let mk=await db.from('marks').select('*').eq('examid',$('exam').value)
+   .eq('subjectid',$('subject').value)
+   .in('enrollmentid',enrollments.map(e=>e.enrollmentid));
+  if(mk.error)throw mk.error;
+  let mm={};(mk.data||[]).forEach(m=>mm[m.enrollmentid]=m);
+  let editable=canEditSubject($('subject').value);
+  if(editable)enrollments=enrollments.filter(e=>isEditMode?!!mm[e.enrollmentid]:!mm[e.enrollmentid]);
+  grid=enrollments.map(e=>{
+   let l=lm[e.learnerid]||{},m=mm[e.enrollmentid];
+   let raw=m?Math.round((m.score/100)*maxScore()*10)/10:'';
+   return{enrollmentid:e.enrollmentid,admno:l.admno||'',
+    name:[l.firstname,l.lastname,l.othernames].filter(Boolean).join(' '),
+    markid:m?m.markid:null,score:raw};
+  }).sort((a,b)=>a.name.localeCompare(b.name));
+  page=0;lastPrint=currentContext();render();
+  if(pubLocked)alert('View only: results are published and marks are locked.');
+  else if(!editable)alert('View only: this subject is not allocated to you.');
+ }catch(e){alert(e.message)}
+ $('loadMsg').style.display='none';refreshButtons();
+}
+function render(){
+ renderPager();
+ let start=page*PAGE_SIZE;
+ let rows=grid.slice(start,start+PAGE_SIZE);
+ let editable=$('subject').value&&canEditSubject($('subject').value);
+ $('rows').innerHTML=rows.length?rows.map((r,j)=>{
+  let i=start+j;
+  let pct=r.score===''?null:toPercent(+r.score),g=pct===null?null:gradeOf(pct);
+  return`<tr><td>${i+1}</td><td>${esc(r.admno)}</td><td>${esc(r.name)}</td>
+  <td><input type="number" step="0.01" min="0" value="${r.score}" ${editable?'':'disabled'} oninput="onScore(${i},this.value)"></td>
+  <td id="pct${i}">${pct??''}</td><td id="g${i}">${g?esc(g.gradename):''}</td>
+  <td id="p${i}">${g?g.points:''}</td><td id="r${i}">${g?esc(g.remark):''}</td></tr>`;
+ }).join(''):'<tr><td colspan="8">No learners found for this subject</td></tr>';
+ refreshButtons();
+}
+function onScore(i,val){
+ grid[i].score=val;
+ let pct=val===''?null:toPercent(+val),g=pct===null?null:gradeOf(pct);
+ $('pct'+i).textContent=pct??'';$('g'+i).textContent=g?g.gradename:'';
+ $('p'+i).textContent=g?g.points:'';$('r'+i).textContent=g?g.remark:'';
+}
+async function writeMarks(isUpdate){
+ await loadPublication();
+ if(pubLocked){
+  alert('BLOCKED: Results are published. Marks cannot be saved or updated.');return;
+ }
+ if(!canEditSubject($('subject').value)){
+  alert('BLOCKED: You can enter/edit marks only for your allocated subject, grade and stream.');return;
+ }
+ let btn=isUpdate?$('btnUpdateMarks'):$('btnSave');
+ let old=btn.textContent,ctx=currentContext();btn.disabled=true;
+ btn.textContent=isUpdate?'Updating please wait...':'Saving please wait...';
+ let saved=0;
+ try{
+  for(let r of grid){
+   if(r.score===''||r.score===null)continue;
+   let raw=+r.score;
+   if(isNaN(raw)||raw<0||raw>maxScore())throw new Error('Invalid score for '+r.name+': must be 0 to '+maxScore());
+   let pct=toPercent(raw),g=gradeOf(pct);
+   let data={enrollmentid:r.enrollmentid,examid:+$('exam').value,subjectid:+$('subject').value,
+    teacherid:currentUser.teacherid||null,schoolid:mySchoolId(),section:mySection(),
+    score:pct,subjectgrade:g?g.gradename:null,points:g?g.points:null,enteredon:new Date().toISOString()};
+   let res;
+   if(isUpdate){
+    if(!r.markid)continue;
+    res=await db.from('marks').update(data).eq('markid',r.markid);
+   }else res=await db.from('marks').insert(data);
+   if(res.error)throw res.error;saved++;
+  }
+  btn.textContent=old;lastPrint=ctx;
+  alert(saved+(isUpdate?' marks updated':' marks saved')+' (converted to % using Max '+maxScore()+')');
+  clearGrid(isEditMode?'EDIT MODE: Select a subject to edit':'Select Subject');
+  await refreshSubjects();refreshButtons();
+ }catch(e){btn.textContent=old;alert(e.message);refreshButtons()}
+}
+function saveMarks(){writeMarks(false)}
+function updateMarks(){writeMarks(true)}
+async function printRows(ctx){
+ let enrollments=await eligibleEnrollments(ctx.subjectid);
+ let ids=enrollments.map(e=>e.learnerid);
+ let lr={data:Array()};
+ if(ids.length){
+  lr=await db.from('learners').select('learnerid,admno,firstname,lastname,othernames')
+   .eq('schoolid',mySchoolId()).in('learnerid',ids);
+ }
+ if(lr.error)throw lr.error;
+ let lm={};(lr.data||[]).forEach(x=>lm[x.learnerid]=x);
+ let mk=await db.from('marks').select('*').eq('examid',ctx.examid)
+  .eq('subjectid',ctx.subjectid)
+  .in('enrollmentid',enrollments.map(e=>e.enrollmentid));
+ if(mk.error)throw mk.error;
+ let mm={};(mk.data||[]).forEach(m=>mm[m.enrollmentid]=m);
+ return enrollments.map(e=>{
+  let l=lm[e.learnerid]||{},m=mm[e.enrollmentid];
+  return{admno:l.admno||'',name:[l.firstname,l.lastname,l.othernames].filter(Boolean).join(' '),
+   raw:m?Math.round((m.score/100)*ctx.maxscore*10)/10:'',
+   pct:m?m.score:'',grade:m?(m.subjectgrade||''):'',points:m?(m.points??''):''};
+ }).sort((a,b)=>a.name.localeCompare(b.name));
+}
+function printScope(ctx){
+ return 'Section: '+sectionNames[mySection()]+'\nYear: '+ctx.year+'\nTerm: '+ctx.term+
+  '\nGrade: '+ctx.grade+'\nStream: '+ctx.stream+'\nExam: '+ctx.examname+
+  '\nSubject: '+ctx.subjectname+'\nMax Score: '+ctx.maxscore;
+}
+function showPreview(title,html){
+ $('pvTitle').textContent=title;$('pvBody').innerHTML=html;
+ $('preview').style.display='block';$('preview').scrollTop=0;
+}
+function marksTable(rows,blank){
+ let body=rows.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.admno)}</td><td>${esc(r.name)}</td>
+  <td>${blank?'':r.raw}</td><td>${blank?'':r.pct}</td>
+  <td>${blank?'':esc(r.grade)}</td><td>${blank?'':r.points}</td></tr>`).join('');
+ return `<table><thead><tr><th>No.</th><th>Adm/Assessment No</th><th>Name</th>
+ <th>Score</th><th>%</th><th>Grade</th><th>Points</th></tr></thead><tbody>${body}</tbody></table>`;
+}
+async function printRaw(){
+ if(!lastPrint)return;
+ let btn=$('btnPrintRaw'),old=btn.textContent;
+ btn.disabled=true;btn.textContent='PREPARING, PLEASE WAIT...';
+ try{
+  let rows=await printRows(lastPrint);
+  showPreview('RAW SUBJECT MARKS',
+   `<h2>BANATI</h2><h3>RAW SUBJECT MARKS</h3>
+   <p>${new Date().toLocaleDateString()} | Records: ${rows.length}\n${esc(printScope(lastPrint))}</p>
+   ${marksTable(rows,false)}`);
+ }catch(e){alert(e.message)}
+ btn.textContent=old;refreshButtons();
+}
+async function printBlank(){
+ if(!['level','academicyear','term','grade','stream','exam','subject'].every(id=>$(id).value)){
+  alert('Select Level, Grade, Stream, Exam and Subject first.');return;
+ }
+ let btn=$('btnPrintBlank'),old=btn.textContent;
+ btn.disabled=true;btn.textContent='PREPARING, PLEASE WAIT...';
+ try{
+  let ctx=currentContext();
+  let rows=await printRows(ctx);
+  showPreview('BLANK MARKSHEET',
+   `<h2>BANATI</h2><h3>BLANK MARKSHEET</h3>
+   <p>${new Date().toLocaleDateString()} | Records: ${rows.length}\n${esc(printScope(ctx))}</p>
+   ${marksTable(rows,true)}`);
+ }catch(e){alert(e.message)}
+ btn.textContent=old;refreshButtons();
+}
+loadBase();
+</script></body></html>

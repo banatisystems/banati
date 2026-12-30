@@ -1,0 +1,203 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Register School - Banati</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+body{font-family:Arial,sans-serif;background:#eef3fb;margin:0;padding:16px}
+.card{max-width:760px;margin:auto;background:#fff;border-radius:14px;padding:22px;box-shadow:0 4px 18px rgba(0,0,0,.12)}
+h1{color:#0a327e;text-align:center;margin:4px 0}
+.sub{text-align:center;color:#555;margin-bottom:18px}
+h3{color:#0a327e;border-bottom:2px solid #dbe7ff;padding-bottom:6px;margin-top:22px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+label{font-weight:bold;font-size:14px}
+input,select{width:100%;padding:11px;margin-top:5px;border:1px solid #bbb;border-radius:8px;box-sizing:border-box}
+.full{grid-column:1/-1}
+button{width:100%;padding:14px;margin-top:22px;background:#2469cd;color:#fff;border:0;border-radius:9px;font-size:16px;font-weight:bold;cursor:pointer}
+button:disabled{background:#8aa8d8}
+#msg{text-align:center;font-weight:bold;margin-top:14px}
+#msg.success{display:block;background:#dcfce7;color:#166534;border:2px solid #22c55e;padding:16px;border-radius:12px;font-size:17px;line-height:1.5}
+.login{text-align:center;margin-top:14px}
+@media(max-width:640px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="card">
+<h1>Register Your School</h1>
+<p class="sub">Banati Student Information Management System</p>
+
+<form id="regForm">
+<h3>School Details</h3>
+<div class="grid">
+<div class="full"><label>School Name *</label><input id="schoolname" required placeholder="e.g. IMUSUTSU JUNIOR SCHOOL"></div>
+<div><label>School Type *</label>
+<select id="schooltype" required>
+<option value="">Select type</option>
+<option>Primary School</option>
+<option>Junior School</option>
+<option>Senior School</option>
+</select></div>
+<div><label>Category</label>
+<select id="category"><option value="">Select</option><option>Public</option><option>Private</option></select></div>
+<div><label>Gender</label>
+<select id="gender"><option value="">Select</option><option>Mixed</option><option>Boys</option><option>Girls</option></select></div>
+<div><label>Registration Number</label><input id="registrationnumber"></div>
+<div class="full"><label>Motto</label><input id="motto" placeholder="e.g. Education is light"></div>
+</div>
+
+<h3>Location and Contacts</h3>
+<div class="grid">
+<div><label>County *</label><input id="county" required></div>
+<div><label>Sub-County *</label><input id="subcounty" required></div>
+<div><label>Ward</label><input id="ward"></div>
+<div><label>Town</label><input id="town"></div>
+<div><label>Postal Address</label><input id="postaladdress" placeholder="e.g. P.O. Box 123"></div>
+<div><label>School Phone *</label><input id="phone" required></div>
+<div class="full"><label>School Email *</label><input id="email" type="email" required></div>
+</div>
+
+<h3>Head of School and Login Account</h3>
+<div class="grid">
+<div><label>Head Name *</label><input id="headname" required></div>
+<div><label>Head Title</label>
+<select id="headtitle"><option>Headteacher</option><option>Principal</option></select></div>
+<div><label>Head Email (Login Email) *</label><input id="heademail" type="email" required></div>
+<div><label>Head Phone</label><input id="headphone"></div>
+<div><label>Head TSC Number</label><input id="headtsc"></div>
+<div><label>Password *</label><input id="password" type="password" required minlength="6"></div>
+<div><label>Confirm Password *</label><input id="password2" type="password" required minlength="6"></div>
+</div>
+
+<button type="submit" id="btn">Register School</button>
+<p id="msg"></p>
+<p class="login">Already registered? <a href="login.html">Login</a></p>
+</form>
+</div>
+
+<script>
+const SUPABASE_URL = "https://qtzmstwfvmglttnlxolu.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_0tyt37Aj_woa9DlFNkB6YA_-l74ZuJI";
+const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const v = id => document.getElementById(id).value.trim();
+
+document.getElementById('regForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const msg = document.getElementById('msg');
+  const btn = document.getElementById('btn');
+  msg.className = '';
+
+  if (v('password') !== v('password2')) {
+    msg.style.color = 'red';
+    msg.textContent = 'Passwords do not match.';
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = 'Registering...';
+  msg.style.color = '#0a327e';
+  msg.textContent = 'Please wait...';
+
+  const { error: authError } = await supabaseClient.auth.signUp({
+    email: v('heademail').toLowerCase(),
+    password: v('password')
+  });
+
+  if (authError) {
+    msg.style.color = 'red';
+    msg.textContent = authError.message;
+    btn.disabled = false;
+    btn.textContent = 'Register School';
+    return;
+  }
+
+  const today = new Date();
+  const type = v('schooltype');
+
+  const { data, error } = await supabaseClient
+    .from('schools')
+    .insert([{
+      schoolname: v('schoolname').toUpperCase(),
+      motto: v('motto') || null,
+      county: v('county'),
+      subcounty: v('subcounty'),
+      ward: v('ward') || null,
+      phone: v('phone'),
+      email: v('email').toLowerCase(),
+      address: v('postaladdress') || null,
+      schooltype: type,
+      registrationnumber: v('registrationnumber') || null,
+      subscriptionplan: 'Trial',
+      subscriptionstatus: 'Pending',
+      trialstartdate: null,
+      trialenddate: null,
+      isactive: true,
+      isapproved: false,
+      category: v('category') || null,
+      gender: v('gender') || null,
+      town: v('town') || null,
+      postaladdress: v('postaladdress') || null,
+      hasprimary: type === 'Primary School',
+      hasjunior: type === 'Junior School',
+      hassenior: type === 'Senior School',
+      status: 'Pending Approval',
+      headname: v('headname'),
+      headtitle: v('headtitle'),
+      heademail: v('heademail').toLowerCase(),
+      headphone: v('headphone') || null,
+      headtsc: v('headtsc') || null
+    }])
+    .select('schoolid')
+    .single();
+
+  if (error) {
+    msg.style.color = 'red';
+    msg.textContent = error.message;
+    btn.disabled = false;
+    btn.textContent = 'Register School';
+    return;
+  }
+
+  const section =
+    type === 'Primary School' ? 1 :
+    type === 'Junior School' ? 2 : 3;
+
+  const headRole =
+    type === 'Senior School' ? 'Principal' : 'Headteacher';
+
+  const { error: headError } = await supabaseClient
+    .from('headsofinstitutions')
+    .insert([{
+      schoolid: data.schoolid,
+      role: headRole,
+      title: headRole,
+      headname: v('headname'),
+      phone: v('headphone') || null,
+      tscno: v('headtsc') ? Number(v('headtsc')) : null,
+      email: v('heademail').toLowerCase(),
+      loginemail: v('heademail').toLowerCase(),
+      isactive: true,
+      canlogin: true,
+      section: section,
+      dateappointed: today.toISOString().slice(0,10)
+    }]);
+
+  if (headError) {
+    msg.style.color = 'red';
+    msg.textContent = 'School saved, but head login failed: ' + headError.message;
+    btn.disabled = false;
+    btn.textContent = 'Register School';
+    return;
+  }
+
+  msg.className = 'success';
+  msg.style.color = '#166534';
+  msg.innerHTML = '✅ School successfully registered.<br>Your school is awaiting Super Admin approval. You can login, but modules will remain locked until approval.<br>Redirecting to login...';
+  btn.textContent = 'Registered Successfully';
+  msg.scrollIntoView({behavior:'smooth', block:'center'});
+  setTimeout(() => window.location.href = 'login.html', 4000);
+});
+</script>
+</body>
+</html>

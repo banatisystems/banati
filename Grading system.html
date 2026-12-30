@@ -1,0 +1,185 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Banati - Grading System</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box;font-family:Arial,sans-serif}
+body{margin:0;background:#f3f7fc;color:#17233b}
+.header{background:linear-gradient(135deg,#08265c,#1677ff);color:white;padding:24px}
+.header h1{margin:0;font-size:28px}.header p{margin:6px 0 0;color:#dbeafe}
+.wrap{max-width:1250px;margin:22px auto;padding:0 16px 30px}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;margin-bottom:16px}
+.left,.right{display:flex;gap:10px;flex-wrap:wrap}
+button,a.btn{border:0;padding:12px 17px;border-radius:10px;font-weight:bold;cursor:pointer;text-decoration:none;display:inline-block}
+.back{background:white;color:#08265c;border:1px solid #d7e2f0}
+.add{background:#22c55e;color:white}
+.saveAll{background:#1677ff;color:white}
+.card{background:white;border-radius:18px;box-shadow:0 10px 28px rgba(16,42,76,.11);overflow:auto}
+table{width:100%;border-collapse:collapse;min-width:1050px}
+th{background:#08265c;color:white;padding:14px 12px;text-align:left;font-size:14px}
+td{padding:10px;border-bottom:1px solid #edf2f7;vertical-align:middle}
+tr:hover td{background:#f8fbff}
+input,select{width:100%;padding:11px;border:1px solid #d7e2f0;border-radius:9px;background:white}
+.center{text-align:center}
+.grade{font-weight:bold;text-align:center;color:#08265c;background:#eef6ff}
+.update{background:#1677ff;color:white;width:100%;margin-bottom:7px}
+.delete{background:#fee2e2;color:#b91c1c;width:100%}
+.msg{padding:13px 15px;border-radius:11px;margin-bottom:14px;display:none;font-weight:bold}
+.ok{display:block;background:#dcfce7;color:#166534}
+.err{display:block;background:#fee2e2;color:#991b1b}
+.badge{background:#fef3c7;color:#92400e;padding:4px 8px;border-radius:20px;font-size:12px;font-weight:bold}
+</style>
+</head>
+<body>
+<div class="header">
+<h1>📊 Grading System</h1>
+<p>Update score ranges, grades, points and remarks</p>
+</div>
+
+<div class="wrap">
+<div class="toolbar">
+<div class="left">
+<a class="btn back" href="dashboard.html">&lt; Back to dashboard</a>
+<button class="add" onclick="addRow()">+ Add grade</button>
+</div>
+<div class="right">
+<button class="saveAll" onclick="updateAll()">💾 Update all</button>
+</div>
+</div>
+
+<div class="msg" id="msg"></div>
+
+<div class="card">
+<table>
+<thead>
+<tr>
+<th style="width:130px">Level</th>
+<th style="width:110px">Min Score</th>
+<th style="width:110px">Max Score</th>
+<th style="width:110px">Grade</th>
+<th style="width:100px">Points</th>
+<th>Remark</th>
+<th style="width:125px">Action</th>
+</tr>
+</thead>
+<tbody id="tbody"><tr><td colspan="7">Loading...</td></tr></tbody>
+</table>
+</div>
+</div>
+
+<script>
+const SUPABASE_URL="https://qtzmstwfvmglttnlxolu.supabase.co";
+const SUPABASE_ANON_KEY="sb_publishable_0tyt37Aj_woa9DlFNkB6YA_-l74ZuJI";
+const db=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+const $=id=>document.getElementById(id);
+let rows=[],levels=[];
+
+function showMsg(t,ok=true){
+ let m=$('msg');m.textContent=t;m.className='msg '+(ok?'ok':'err');
+ setTimeout(()=>m.className='msg',4000);
+}
+function esc(v){
+ return String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;')
+ .replaceAll('"','&quot;');
+}
+
+async function loadAll(){
+ let [g,l]=await Promise.all([
+  db.from('gradingsystem').select('*').order('minscore',{ascending:false}),
+  db.from('levels').select('levelid,levelname').order('levelid')
+ ]);
+ if(g.error)return showMsg(g.error.message,false);
+ rows=g.data||[];
+ levels=l.error?[]:(l.data||[]);
+ render();
+}
+function levelOptions(selected){
+ return `<option value="0" ${selected==0?'selected':''}>All levels</option>`+
+ levels.map(x=>`<option value="${x.levelid}" ${x.levelid==selected?'selected':''}>${esc(x.levelname)}</option>`).join('');
+}
+function render(){
+ $('tbody').innerHTML=rows.length?rows.map((r,i)=>`
+ <tr>
+  <td><select id="level${i}">${levelOptions(r.levelid)}</select></td>
+  <td><input class="center" type="number" step="0.01" id="min${i}" value="${r.minscore}"></td>
+  <td><input class="center" type="number" step="0.01" id="max${i}" value="${r.maxscore}"></td>
+  <td>
+   <input class="grade" id="grade${i}" value="${esc(r.gradename)}">
+   ${r.gradingid?'':'<span class="badge">New</span>'}
+  </td>
+  <td><input class="center" type="number" step="0.01" id="points${i}" value="${r.points}"></td>
+  <td><input id="remark${i}" value="${esc(r.remark)}"></td>
+  <td>
+   <button class="update" onclick="updateRow(${i})">${r.gradingid?'Update':'Save'}</button>
+   <button class="delete" onclick="deleteRow(${i})">Delete</button>
+  </td>
+ </tr>`).join('')
+ :'<tr><td colspan="7">No grading records found.</td></tr>';
+}
+
+function collect(i){
+ return {
+  levelid:Number($('level'+i).value),
+  minscore:Number($('min'+i).value),
+  maxscore:Number($('max'+i).value),
+  gradename:$('grade'+i).value.trim().toUpperCase(),
+  points:Number($('points'+i).value),
+  remark:$('remark'+i).value.trim()
+ };
+}
+function valid(x){
+ if(!x.gradename)return 'Enter grade name.';
+ if(isNaN(x.minscore)||isNaN(x.maxscore))return x.gradename+': Enter min and max score.';
+ if(x.minscore>x.maxscore)return x.gradename+': Min score cannot be above max score.';
+ if(isNaN(x.points))return x.gradename+': Enter points.';
+ if(!x.remark)return x.gradename+': Enter remark.';
+ return '';
+}
+
+async function updateRow(i){
+ let x=collect(i),v=valid(x);
+ if(v)return showMsg(v,false);
+ let q=rows[i].gradingid
+  ?db.from('gradingsystem').update(x).eq('gradingid',rows[i].gradingid)
+  :db.from('gradingsystem').insert(x);
+ let {error}=await q;
+ if(error)return showMsg(error.message,false);
+ showMsg(x.gradename+' updated successfully.');
+ loadAll();
+}
+async function updateAll(){
+ for(let i=0;i<rows.length;i++){
+  let x=collect(i),v=valid(x);
+  if(v)return showMsg(v,false);
+  let q=rows[i].gradingid
+   ?db.from('gradingsystem').update(x).eq('gradingid',rows[i].gradingid)
+   :db.from('gradingsystem').insert(x);
+  let {error}=await q;
+  if(error)return showMsg(error.message,false);
+ }
+ showMsg('All grades updated successfully.');
+ loadAll();
+}
+function addRow(){
+ rows.push({gradingid:null,levelid:0,minscore:0,maxscore:0,
+  gradename:'',points:0,remark:''});
+ render();
+ window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'});
+}
+async function deleteRow(i){
+ if(!confirm('Delete grade '+rows[i].gradename+'?'))return;
+ if(rows[i].gradingid){
+  let {error}=await db.from('gradingsystem').delete()
+   .eq('gradingid',rows[i].gradingid);
+  if(error)return showMsg(error.message,false);
+ }
+ showMsg('Grade deleted.');
+ loadAll();
+}
+loadAll();
+</script>
+</body>
+</html>

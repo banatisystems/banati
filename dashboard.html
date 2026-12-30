@@ -1,0 +1,926 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Banati - Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box;font-family:Arial,sans-serif}
+body{margin:0;background:#f3f7fc;color:#17233b}
+.layout{display:grid;grid-template-columns:270px 1fr;min-height:100vh}
+.sidebar{background:linear-gradient(180deg,#08265c,#0b3b82);color:white;padding:24px 18px}
+.sidebar h1{margin:0;font-size:27px}
+.sidebar p{color:#bfdbfe;margin:6px 0 20px}
+.navTitle{color:#93c5fd;font-size:12px;font-weight:bold;letter-spacing:1px;margin:18px 10px 7px}
+.nav a{display:flex;gap:11px;align-items:center;color:white;text-decoration:none;padding:12px;border-radius:11px;margin-bottom:6px;font-weight:bold}
+.nav a:hover,.nav a.active{background:rgba(255,255,255,.14)}
+.nav details{margin-bottom:6px}
+.nav summary{cursor:pointer;padding:12px;border-radius:11px;font-weight:bold;list-style:none}
+.nav summary:hover{background:rgba(255,255,255,.14)}
+.nav details details{margin-left:14px}
+.nav details a{padding:8px 12px;font-size:14px}
+.userBox{margin-top:20px;background:rgba(255,255,255,.12);border-radius:12px;padding:13px}
+.userBox small{display:block;color:#bfdbfe;margin-top:4px;word-break:break-all}
+.logout{display:block;margin-top:14px;background:#dc2626;color:white;text-align:center;text-decoration:none;padding:13px;border-radius:11px;font-weight:bold}
+.main{padding:26px}
+.schoolCard{background:linear-gradient(135deg,#08265c,#0b3b82);color:white;border-radius:16px;padding:18px 22px;margin-bottom:20px;display:flex;align-items:center;gap:18px;box-shadow:0 9px 24px rgba(16,42,76,.18)}
+.schoolCard img{width:72px;height:72px;object-fit:contain;background:white;border-radius:12px;padding:5px;display:none;flex-shrink:0}
+.schoolInfo{flex:1;min-width:0}
+.schoolCard h2{margin:0;font-size:26px;line-height:1.15;letter-spacing:.3px}
+.schoolCard .motto{color:#bfdbfe;font-style:italic;margin:4px 0 0;font-size:14px}
+.schoolMeta{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.schoolMeta span{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.22);padding:6px 11px;border-radius:20px;font-size:13px;font-weight:bold;word-break:break-all}
+.top h2{margin:0;color:#08265c;font-size:30px}
+.top p{color:#667085;margin:7px 0 22px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:22px}
+.stat{background:white;border-radius:17px;padding:20px;box-shadow:0 9px 24px rgba(16,42,76,.09)}
+.stat small{color:#667085;font-weight:bold}
+.stat b{display:block;font-size:32px;color:#08265c;margin-top:7px}
+.card{background:white;border-radius:18px;padding:22px;box-shadow:0 9px 24px rgba(16,42,76,.09);margin-bottom:20px}
+.card h3{margin:0 0 16px;color:#102a4c}
+.actions{display:grid;grid-template-columns:repeat(2,1fr);gap:13px}
+.actions a{display:flex;align-items:center;gap:13px;text-decoration:none;color:#17233b;border:1px solid #edf2f7;background:#f8fafc;border-radius:14px;padding:15px}
+.actions a:hover{background:#eef6ff}
+.actionIcon{width:46px;height:46px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:23px;background:#dbeafe}
+.purpleIcon{background:#ede9fe}.greenIcon{background:#dcfce7}.orangeIcon{background:#ffedd5}.pinkIcon{background:#fce7f3}
+.actionText{flex:1;font-weight:bold}
+.actionText small{display:block;color:#667085;font-weight:normal;margin-top:3px}
+.arrow{color:#98a2b3;font-weight:bold}
+#actingPanel{display:none;background:#fff7ed;border:1px solid #fed7aa;border-radius:16px;padding:18px;margin-bottom:20px}
+#actingPanel input{width:100%;padding:11px;border:1px solid #d7e2f0;border-radius:9px;margin:6px 0 10px}
+#actingPanel button{border:0;padding:12px 16px;border-radius:9px;background:#ea580c;color:#fff;font-weight:bold;cursor:pointer;margin-right:8px}
+#myDetails{display:none}
+#myDetails .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+#myDetails .box{background:#f8fafc;border:1px solid #edf2f7;border-radius:12px;padding:13px}
+#myDetails small{color:#667085;font-weight:bold}
+#myDetails b{display:block;margin-top:5px;color:#08265c}
+#dosPanel{display:none}
+.liveFilters{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+.liveFilters label{font-size:13px;font-weight:bold;display:block;margin-bottom:5px}
+.liveFilters select{width:100%;padding:10px;border:1px solid #d0d7e6;border-radius:8px}
+.liveStats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.liveStat{background:#f8fafc;border:1px solid #edf2f7;border-radius:14px;padding:14px}
+.liveStat small{color:#667085;font-weight:bold}
+.liveStat b{display:block;font-size:26px;color:#08265c;margin-top:5px}
+.tableWrap{overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{background:#0f2a5c;color:#fff;padding:9px;text-align:left}
+td{padding:8px;border-bottom:1px solid #e3e8f2}
+tr.clickable{cursor:pointer}tr.clickable:hover{background:#eef6ff}
+.badge{padding:4px 9px;border-radius:20px;font-weight:bold;font-size:11px}
+.complete{background:#dcfce7;color:#166534}
+.incomplete{background:#fef3c7;color:#92400e}
+.notstarted{background:#fee2e2;color:#991b1b}
+.btn{border:0;padding:12px 16px;border-radius:9px;background:#e8edf7;font-weight:bold;cursor:pointer}
+.btn.green{background:#159947;color:#fff}
+.btn.red{background:#dc2626;color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+#drilldown{display:none;margin-top:18px}
+.drillGrid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:900px){
+ .layout{grid-template-columns:1fr}
+ .stats{grid-template-columns:repeat(2,1fr)}
+ .actions{grid-template-columns:1fr}
+ .schoolCard{flex-direction:column;text-align:center;padding:20px 16px}
+ .schoolMeta{justify-content:center}
+ .schoolCard h2{font-size:22px}
+ .drillGrid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+<h1>🏫 Banati</h1>
+<p>School Management System</p>
+<nav class="nav">
+<a class="active" href="dashboard.html">🏠 Dashboard</a>
+
+<div class="navTitle">PEOPLE</div>
+<a href="learners.html">🎓 Learners</a>
+<div id="learnerTree"></div>
+<a href="Teacherregistration.html">👩‍🏫 Teachers</a>
+<a href="administrators.html" id="adminNav">👥 Administrators</a>
+
+<div class="navTitle">SETUP</div>
+<a href="stream.html">🌊 Streams</a>
+<a href="subjects.html">📚 Learner Subjects Selection</a>
+<a href="subjects%20level%20configuration.html">⚙️ Subjects Level Config</a>
+<a href="SUBJECTSOFFERED.html">📖 Subjects Offered</a>
+<a href="Grading%20system.html">🏆 Grading System</a>
+
+<div class="navTitle">ACADEMICS</div>
+<a href="Allocation.html">🧩 Teachers Subjects Allocation</a>
+<a href="timetabling.html">🕒 Timetabling</a>
+<a href="Marksentry.html">📝 Marks Entry</a>
+<a href="academicreports.html">📊 Academic Reports</a>
+<a href="comments.html">💬 Comments</a>
+</nav>
+
+<div class="userBox">
+<b id="sideSchoolName">Loading school...</b>
+<small id="sideSchoolEmail"></small>
+</div>
+<div class="userBox">
+<b id="userName">Loading user...</b>
+<small id="userRole"></small>
+<small id="userEmail"></small>
+</div>
+<a class="logout" href="#" onclick="logout(event)">Logout</a>
+</aside>
+
+<main class="main">
+<div class="schoolCard">
+<img id="schoolLogo" alt="School Logo">
+<div class="schoolInfo">
+<h2 id="schoolName">Loading school...</h2>
+<div class="motto" id="schoolMotto"></div>
+<div class="schoolMeta">
+<span id="schoolType" style="display:none"></span>
+<span id="schoolEmail" style="display:none"></span>
+<span id="schoolSubscription" style="display:none"></span>
+<span id="schoolSection" style="display:none"></span>
+</div>
+</div>
+</div>
+
+<div class="top">
+<h2 id="greeting">Welcome</h2>
+<p id="sectionText">Loading your section...</p>
+</div>
+
+<div class="card" id="myDetails">
+<h3>👤 My Details</h3>
+<div class="grid">
+<div class="box"><small>Name</small><b id="myName">-</b></div>
+<div class="box"><small>Role</small><b id="myRole">-</b></div>
+<div class="box"><small>Section</small><b id="mySection">-</b></div>
+<div class="box"><small>Email</small><b id="myEmail">-</b></div>
+<div class="box"><small>My Subjects</small><b id="mySubjects">Loading...</b></div>
+<div class="box"><small>Class Teacher</small><b id="myClass">Loading...</b></div>
+</div>
+</div>
+
+<div id="actingPanel">
+<h3 id="actingTitle">Acting Head</h3>
+<p id="actingText"></p>
+<div id="actingForm" style="display:none">
+<label>Reason Headteacher/Principal is unavailable</label>
+<input id="actingReason" placeholder="Enter reason">
+<label>Acting End Date</label>
+<input id="actingEnd" type="date">
+</div>
+<button id="btnActingMain" onclick="actingMain()"></button>
+<button id="btnActingEnd" onclick="endActing()" style="display:none;background:#dc2626">END ACTING</button>
+</div>
+
+<div class="stats">
+<div class="stat"><small>Learners</small><b id="statLearners">-</b></div>
+<div class="stat"><small>Teachers</small><b id="statTeachers">-</b></div>
+<div class="stat"><small>Subjects</small><b id="statSubjects">-</b></div>
+<div class="stat"><small>Administrators</small><b id="statAdmins">-</b></div>
+</div>
+
+<div class="card" id="dosPanel">
+<h3>📡 Live Results Monitoring <span id="liveUpdated" style="float:right;color:#159947;font-size:13px"></span></h3>
+<div class="liveFilters">
+<div><label>Academic Year</label><select id="liveYear" onchange="liveYearChanged()"></select></div>
+<div><label>Term</label><select id="liveTerm" onchange="loadLiveExams()"></select></div>
+<div><label>Exam</label><select id="liveExam" onchange="refreshLive()"></select></div>
+<div><label>Grade</label><select id="liveGrade" onchange="refreshLive()"></select></div>
+<div><label>Stream</label><select id="liveStream" onchange="refreshLive()"></select></div>
+<div><label>Subject</label><select id="liveSubject" onchange="refreshLive()"></select></div>
+<div><label>Status</label><select id="liveStatus" onchange="renderLive()">
+<option value="">All</option><option>Complete</option>
+<option>Incomplete</option><option>Not Started</option></select></div>
+</div>
+
+<div class="liveStats">
+<div class="liveStat"><small>Subjects With Scores</small><b id="kSubjectsWith">-</b></div>
+<div class="liveStat"><small>Subjects Completed</small><b id="kSubjectsDone">-</b></div>
+<div class="liveStat"><small>Subjects Not Started</small><b id="kSubjectsNot">-</b></div>
+<div class="liveStat"><small>Teachers Submitted</small><b id="kTeachersDone">-</b></div>
+<div class="liveStat"><small>Teachers Pending</small><b id="kTeachersPending">-</b></div>
+<div class="liveStat"><small>Learners Missing Marks</small><b id="kLearnersMissing">-</b></div>
+<div class="liveStat"><small>Overall Completion</small><b id="kCompletion">-</b></div>
+<div class="liveStat"><small>Publication</small><b id="kPublication" style="font-size:18px">-</b></div>
+</div>
+
+<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px">
+<button class="btn green" id="btnPublish" onclick="publishLive()">PUBLISH RESULTS</button>
+<button class="btn" id="btnUnlock" onclick="unlockLive()">UNLOCK RESULTS</button>
+<button class="btn" onclick="refreshLive()">REFRESH LIVE</button>
+</div>
+
+<div class="tableWrap">
+<table>
+<thead><tr>
+<th>Subject</th><th>Grade</th><th>Stream</th><th>Subject Teacher</th>
+<th>Expected</th><th>Entered</th><th>Missing</th><th>% Complete</th><th>Status</th>
+</tr></thead>
+<tbody id="liveRows"><tr><td colspan="9">Select Year, Term and Exam</td></tr></tbody>
+</table>
+</div>
+
+<div id="drilldown">
+<h3 id="drillTitle"></h3>
+<div class="drillGrid">
+<div>
+<h4 style="color:#159947">Learners With Marks</h4>
+<div class="tableWrap"><table>
+<thead><tr><th>Adm No</th><th>Name</th><th>Score</th></tr></thead>
+<tbody id="withMarks"></tbody></table></div>
+</div>
+<div>
+<h4 style="color:#dc2626">Learners Without Marks</h4>
+<div class="tableWrap"><table>
+<thead><tr><th>Adm No</th><th>Name</th><th>Subject Teacher</th></tr></thead>
+<tbody id="withoutMarks"></tbody></table></div>
+</div>
+</div>
+</div>
+</div>
+
+<div class="card">
+<h3>👥 People</h3>
+<div class="actions">
+<a href="learners.html"><span class="actionIcon">🎓</span><span class="actionText">Learners<small>Register and manage learners</small></span><span class="arrow">&gt;</span></a>
+<a href="Teacherregistration.html"><span class="actionIcon greenIcon">👩‍🏫</span><span class="actionText">Teachers<small>Teacher registration</small></span><span class="arrow">&gt;</span></a>
+<a href="administrators.html" id="adminLink"><span class="actionIcon purpleIcon">🏫</span><span class="actionText">School Administrators<small>Heads, deputies and Director of Studies</small></span><span class="arrow">&gt;</span></a>
+</div>
+</div>
+
+<div class="card">
+<h3>⚙️ Setup</h3>
+<div class="actions">
+<a href="stream.html"><span class="actionIcon">🌊</span><span class="actionText">Streams<small>Class streams setup</small></span><span class="arrow">&gt;</span></a>
+<a href="subjects.html"><span class="actionIcon orangeIcon">📚</span><span class="actionText">Learner Subjects Selection<small>Select subjects for learners</small></span><span class="arrow">&gt;</span></a>
+<a href="subjects%20level%20configuration.html"><span class="actionIcon purpleIcon">⚙️</span><span class="actionText">Subjects Level Configuration<small>Configure subjects by level</small></span><span class="arrow">&gt;</span></a>
+<a href="SUBJECTSOFFERED.html"><span class="actionIcon greenIcon">📖</span><span class="actionText">Subjects Offered<small>Subjects offered by learners</small></span><span class="arrow">&gt;</span></a>
+<a href="Grading%20system.html"><span class="actionIcon pinkIcon">🏆</span><span class="actionText">Grading System<small>Grades and points setup</small></span><span class="arrow">&gt;</span></a>
+</div>
+</div>
+
+<div class="card">
+<h3>📚 Academics</h3>
+<div class="actions">
+<a href="Allocation.html"><span class="actionIcon pinkIcon">🧩</span><span class="actionText">Teachers Subjects Allocation<small>Allocate subjects and classes to teachers</small></span><span class="arrow">&gt;</span></a>
+<a href="timetabling.html"><span class="actionIcon greenIcon">🕒</span><span class="actionText">Timetabling<small>Class and teacher timetable</small></span><span class="arrow">&gt;</span></a>
+<a href="Marksentry.html"><span class="actionIcon">📝</span><span class="actionText">Marks Entry<small>Enter and manage learner marks</small></span><span class="arrow">&gt;</span></a>
+<a href="academicreports.html"><span class="actionIcon greenIcon">📊</span><span class="actionText">Academic Reports<small>Broadsheets, merit lists and subject analysis</small></span><span class="arrow">&gt;</span></a>
+<a href="comments.html"><span class="actionIcon orangeIcon">💬</span><span class="actionText">Comments<small>Report comments setup</small></span><span class="arrow">&gt;</span></a>
+</div>
+</div>
+</main>
+</div>
+
+<script>
+const SUPABASE_URL="https://qtzmstwfvmglttnlxolu.supabase.co";
+const SUPABASE_ANON_KEY="sb_publishable_0tyt37Aj_woa9DlFNkB6YA_-l74ZuJI";
+const db=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+const $=id=>document.getElementById(id);
+const sectionNames={1:'Primary',2:'Junior',3:'Senior'};
+let currentUser=null,currentSchool=null;
+try{currentUser=JSON.parse(localStorage.getItem('banatiUser')||'null')}catch(e){}
+try{currentSchool=JSON.parse(localStorage.getItem('banatiSchool')||'null')}catch(e){}
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function q(p){let r=await p;if(r.error)throw r.error;return r.data||[]}
+
+function setGreeting(){
+ let hour=new Date().getHours();
+ let greet=hour<12?'Good morning':hour<17?'Good afternoon':'Good evening';
+ $('greeting').textContent=currentUser&&currentUser.name?greet+', '+currentUser.name:greet;
+}
+function showTag(id,text){
+ let el=$(id);
+ if(text){el.textContent=text;el.style.display='inline-block';}
+ else el.style.display='none';
+}
+function displaySchool(s){
+ if(!s)return;
+ let email=s.email||'';
+ $('schoolName').textContent=s.schoolname||'School';
+ $('sideSchoolName').textContent=s.schoolname||'School';
+ $('sideSchoolEmail').textContent=email;
+ $('schoolMotto').textContent=s.motto||'';
+ showTag('schoolType',s.schooltype);
+ showTag('schoolEmail',email?'✉️ '+email:'');
+ showTag('schoolSubscription',s.subscriptionstatus?'Subscription: '+s.subscriptionstatus:'');
+ showTag('schoolSection',currentUser&&currentUser.sectionName?currentUser.sectionName+' Section':'');
+ if(s.logourl){$('schoolLogo').src=s.logourl;$('schoolLogo').style.display='block';}
+}
+async function loadSchool(){
+ displaySchool(currentSchool);
+ let schoolid=(currentUser&&currentUser.schoolid)||(currentSchool&&currentSchool.schoolid)||localStorage.getItem('schoolid');
+ if(!schoolid)return;
+ let {data,error}=await db.from('schools').select('*').eq('schoolid',schoolid).single();
+ if(error||!data)return;
+ currentSchool=data;
+ localStorage.setItem('banatiSchool',JSON.stringify(data));
+ localStorage.setItem('schoolid',data.schoolid);
+ displaySchool(data);
+}
+async function checkLogin(){
+ if(!currentUser||!currentUser.email){location.href='login.html';return false;}
+ let {data:{session}}=await db.auth.getSession();
+ if(!session){localStorage.removeItem('banatiUser');location.href='login.html';return false;}
+ let table=currentUser.type==='teacher'?'teachers':'headsofinstitutions';
+ let query=db.from(table).select('*').ilike('loginemail',currentUser.email).eq('canlogin',true);
+ if(currentUser.type==='teacher')query=query.eq('isdeleted',false);
+ else query=query.eq('isactive',true);
+ let {data,error}=await query.limit(1);
+ if(error||!data||!data.length){
+  await db.auth.signOut();
+  localStorage.removeItem('banatiUser');
+  alert('Your login has been blocked. Contact Head of Institution.');
+  location.href='login.html';return false;
+ }
+ let fresh=data[0];
+ currentUser.section=fresh.section;
+ currentUser.sectionName=sectionNames[fresh.section]||currentUser.sectionName||'';
+ currentUser.schoolid=fresh.schoolid||currentUser.schoolid;
+ currentUser.headid=fresh.headid||null;
+ currentUser.teacherid=fresh.teacherid||null;
+ currentUser.role=currentUser.type==='teacher'?'Teacher':(fresh.role||fresh.title||currentUser.role||'');
+ currentUser.name=fresh.headname||fresh.teachername||fresh.fullname||fresh.name||currentUser.name||'User';
+ currentUser.email=fresh.loginemail||currentUser.email;
+ localStorage.setItem('banatiUser',JSON.stringify(currentUser));
+ $('sectionText').textContent=currentUser.sectionName
+  ?'You are working in '+currentUser.sectionName+' section. All forms will show '+currentUser.sectionName+' only.'
+  :'Welcome to Banati School Management System.';
+ setGreeting();displayUser();
+ await loadActing();
+ return true;
+}
+
+const headRoles=['Super Admin','Head of Institution','Chief Principal','Principal','Senior Headteacher','Headteacher'];
+const deputyRoles=['Deputy Principal Academics','Deputy Principal Administration','Deputy Headteacher'];
+let actingRecord=null,isActing=false,hasDOS=false,canLive=false;
+function isDeputy(){return deputyRoles.includes(currentUser.role)}
+function isDOS(){return currentUser.role==='Director of Studies'||currentUser.role==='Deputy Director of Studies'}
+function isSeniorTeacher(){return currentUser.role==='Senior Teacher'}
+function isAdminUser(){return currentUser.type!=='teacher'}
+function isHead(){return headRoles.includes(currentUser.role)||isActing}
+function actingRoleName(){return +currentUser.section===3?'Principal':'Headteacher'}
+function displayUser(){
+ $('userName').textContent=currentUser.name||'User';
+ let role=isActing?currentUser.role+' (Acting '+actingRecord.actingrole+')':currentUser.role;
+ $('userRole').textContent=(role||'')+(currentUser.sectionName?' - '+currentUser.sectionName:'');
+ $('userEmail').textContent=currentUser.email||'';
+ if(currentUser.type==='teacher'){
+  $('myDetails').style.display='block';
+  $('myName').textContent=currentUser.name||'-';
+  $('myRole').textContent=currentUser.role||'Teacher';
+  $('mySection').textContent=currentUser.sectionName||'-';
+  $('myEmail').textContent=currentUser.email||'-';
+ }
+}
+function canAccess(a){
+ if(a==='all')return true;
+ if(a==='head')return isHead();
+ if(a==='academic')return isHead()||isDeputy()||isDOS()||(isSeniorTeacher()&&!hasDOS);
+ if(a==='admin')return isAdminUser();
+ if(a==='teacher')return currentUser.type==='teacher'||isAdminUser();
+ return false;
+}
+function applyRestrictions(){
+ const accessByHref={
+ 'dashboard.html':'all','learners.html':'teacher',
+ 'Teacherregistration.html':'admin','administrators.html':'head',
+ 'stream.html':'academic','subjects.html':'academic',
+ 'subjects%20level%20configuration.html':'academic',
+ 'SUBJECTSOFFERED.html':'academic','Grading%20system.html':'academic',
+ 'Allocation.html':'academic','timetabling.html':'teacher',
+ 'Marksentry.html':'teacher','academicreports.html':'teacher',
+ 'comments.html':'teacher'};
+ document.querySelectorAll('a[href]').forEach(a=>{
+  let acc=accessByHref[a.getAttribute('href')];
+  if(acc)a.style.display=canAccess(acc)?'':'none';
+ });
+ document.querySelectorAll('.navTitle').forEach(t=>{
+  let n=t.nextElementSibling,visible=false;
+  while(n&&!n.classList.contains('navTitle')){
+   if(n.style.display!=='none')visible=true;
+   n=n.nextElementSibling;
+  }
+  t.style.display=visible?'':'none';
+ });
+ document.querySelectorAll('.card').forEach(c=>{
+  if(c.id==='myDetails'||c.id==='dosPanel')return;
+  let links=[...c.querySelectorAll('.actions a')];
+  if(links.length)c.style.display=links.some(a=>a.style.display!=='none')?'':'none';
+ });
+}
+async function loadAuthority(){
+ let admins=await q(db.from('headsofinstitutions').select('*')
+  .eq('schoolid',currentUser.schoolid)
+  .eq('section',currentUser.section)
+  .eq('isactive',true)
+  .eq('canlogin',true));
+ let today=new Date().toISOString().slice(0,10);
+ admins=admins.filter(x=>!x.dateleft||x.dateleft>=today);
+ hasDOS=admins.some(x=>
+  x.role==='Director of Studies'||x.title==='Director of Studies');
+ canLive=isDOS()||((isSeniorTeacher()||isDeputy())&&!hasDOS);
+ $('dosPanel').style.display=canLive?'block':'none';
+}
+async function loadActing(){
+ actingRecord=null;isActing=false;
+ if(currentUser.schoolid&&currentUser.section){
+  let today=new Date().toISOString().slice(0,10);
+  let {data,error}=await db.from('acting_roles').select('*')
+   .eq('schoolid',currentUser.schoolid).eq('section',currentUser.section)
+   .in('status',['Delegated','Active']).order('actingid',{ascending:false}).limit(1);
+  if(!error&&data&&data.length){
+   actingRecord=data[0];
+   if(actingRecord.enddate<today){
+    await db.from('acting_roles').update({status:'Expired',isactive:false,endedat:new Date().toISOString()}).eq('actingid',actingRecord.actingid);
+    actingRecord=null;
+   }
+  }
+ }
+ isActing=!!(actingRecord&&actingRecord.status==='Active'&&actingRecord.headid===currentUser.headid);
+ await loadAuthority();
+ displayUser();applyRestrictions();displayActingPanel();
+}
+function displayActingPanel(){
+ let p=$('actingPanel');
+ if(!isDeputy()&&!isActing){p.style.display='none';return}
+ p.style.display='block';
+ $('actingTitle').textContent='Acting '+actingRoleName();
+ $('actingForm').style.display='none';$('btnActingEnd').style.display='none';
+ if(isActing){
+  $('actingText').textContent='You are Acting '+actingRecord.actingrole+' until '+actingRecord.enddate+'. Full Head rights are active.';
+  $('btnActingMain').style.display='none';$('btnActingEnd').style.display='inline-block';
+ }else if(actingRecord&&actingRecord.status==='Delegated'&&actingRecord.headid===currentUser.headid){
+  $('actingText').textContent='You have been delegated Acting '+actingRecord.actingrole+' until '+actingRecord.enddate+'. Reason: '+actingRecord.reason;
+  $('btnActingMain').style.display='inline-block';$('btnActingMain').textContent='ACCEPT / ACTIVATE ACTING';
+ }else if(actingRecord){
+  $('actingText').textContent=actingRecord.deputyname+' is '+actingRecord.status+' Acting '+actingRecord.actingrole+' until '+actingRecord.enddate+'.';
+  $('btnActingMain').style.display='none';
+ }else{
+  $('actingText').textContent='If '+actingRoleName()+' is unavailable, activate Acting to assume full Head rights.';
+  $('actingForm').style.display='block';
+  $('btnActingMain').style.display='inline-block';
+  $('btnActingMain').textContent='ACTIVATE ACTING '+actingRoleName().toUpperCase();
+ }
+}
+async function actingMain(){
+ if(actingRecord&&actingRecord.status==='Delegated'&&actingRecord.headid===currentUser.headid){
+  let {error}=await db.from('acting_roles').update({status:'Active',isactive:true,startdate:new Date().toISOString()}).eq('actingid',actingRecord.actingid);
+  if(error)return alert(error.message);
+ }else{
+  let reason=$('actingReason').value.trim(),end=$('actingEnd').value;
+  if(!reason||!end)return alert('Enter reason and Acting End Date.');
+  let {error}=await db.from('acting_roles').insert({
+   schoolid:currentUser.schoolid,section:currentUser.section,
+   headid:currentUser.headid,teacherid:currentUser.teacherid,
+   deputyname:currentUser.name,deputyrole:currentUser.role,
+   actingrole:actingRoleName(),reason:reason,enddate:end,
+   isactive:true,activationtype:'Self-Activated',status:'Active'});
+  if(error)return alert(error.message);
+ }
+ await loadActing();alert('Acting activated. Full Head rights are now active.');
+}
+async function endActing(){
+ if(!actingRecord)return;
+ let {error}=await db.from('acting_roles').update({status:'Ended',isactive:false,endedat:new Date().toISOString()}).eq('actingid',actingRecord.actingid);
+ if(error)return alert(error.message);
+ await loadActing();alert('Acting ended. Deputy rights restored.');
+}
+async function logout(event){
+ event.preventDefault();
+ await db.auth.signOut();
+ localStorage.removeItem('banatiUser');
+ localStorage.removeItem('banatiSchool');
+ localStorage.removeItem('schoolid');
+ location.href='login.html';
+}
+async function countQuery(makeQuery){
+ let {count,error}=await makeQuery();
+ return error?null:(count??0);
+}
+
+let ref={levels:[],grades:[],streams:[],subjects:[],teachers:[],years:[],terms:[],exams:[]};
+let liveRowsData=[],livePublications=[];
+function fill(id,rows,v,t,allLabel){
+ $(id).innerHTML=`<option value="">${allLabel||'Select'}</option>`+
+ rows.map(r=>`<option value="${esc(r[v])}">${esc(r[t])}</option>`).join('');
+}
+async function loadReference(){
+ let [levels,grades,streams,subjects,teachers,years]=await Promise.all([
+  q(db.from('levels').select('*').eq('sectionorder',currentUser.section).order('levelid')),
+  q(db.from('grades').select('*').order('gradeid')),
+  q(db.from('streams').select('*').eq('isdeleted',false).order('streamname')),
+  q(db.from('subjects').select('*').eq('isdeleted',false).order('subjectname')),
+  q(db.from('teachers').select('*').eq('schoolid',currentUser.schoolid)
+    .eq('section',currentUser.section).eq('isdeleted',false)),
+  q(db.from('academicyears').select('*').order('yearname',{ascending:false}))
+ ]);
+ let levelIds=levels.map(x=>x.levelid);
+ grades=grades.filter(g=>levelIds.includes(g.levelid));
+ let gradeIds=grades.map(g=>g.gradeid);
+ streams=streams.filter(s=>gradeIds.includes(s.gradeid));
+ subjects=subjects.filter(s=>levelIds.includes(s.levelid));
+ ref={levels,grades,streams,subjects,teachers,years,terms:[],exams:[]};
+
+ fill('liveYear',years,'academicyearid','yearname');
+ fill('liveGrade',grades,'gradeid','gradename','All Grades');
+ fill('liveStream',streams,'streamid','streamname','All Streams');
+ fill('liveSubject',subjects,'subjectid','subjectname','All Subjects');
+ let active=years.find(y=>y.isactive);
+ if(active)$('liveYear').value=active.academicyearid;
+ await liveYearChanged();
+ await loadLearnerTree();
+ await loadMyDetails();
+}
+async function liveYearChanged(){
+ ref.terms=$('liveYear').value?await q(db.from('terms').select('*')
+  .eq('academicyearid',$('liveYear').value).order('termnumber')):[];
+ fill('liveTerm',ref.terms,'termid','termname');
+ let t=ref.terms.find(x=>x.isactive);
+ if(t)$('liveTerm').value=t.termid;
+ await loadLiveExams();
+}
+async function loadLiveExams(){
+ ref.exams=[];
+ if($('liveYear').value&&$('liveTerm').value){
+  let levelIds=ref.levels.map(x=>x.levelid);
+  ref.exams=await q(db.from('exams').select('*')
+   .eq('academicyearid',$('liveYear').value)
+   .eq('termid',$('liveTerm').value)
+   .eq('isdeleted',false).in('levelid',levelIds)
+   .order('examdate').order('examname'));
+ }
+ let names=[...new Set(ref.exams.map(e=>e.examname))];
+ $('liveExam').innerHTML='<option value="">Select Exam</option>'+
+  names.map(n=>`<option>${esc(n)}</option>`).join('');
+ await refreshLive();
+}
+async function loadLearnerTree(){
+ let enrollments=await q(db.from('enrollments').select('*')
+  .eq('schoolid',currentUser.schoolid).eq('isactive',true));
+ let levelIds=ref.levels.map(x=>x.levelid);
+ enrollments=enrollments.filter(e=>levelIds.includes(e.levelid));
+ let html=`<details><summary>🎓 Learners - ${esc(currentUser.sectionName||'Section')}</summary>`;
+ ref.grades.forEach(g=>{
+  let gradeEnroll=enrollments.filter(e=>e.gradeid==g.gradeid);
+  html+=`<details><summary>${esc(g.gradename)} (${new Set(gradeEnroll.map(e=>e.learnerid)).size})</summary>`;
+  ref.streams.filter(s=>s.gradeid==g.gradeid).forEach(s=>{
+   let n=new Set(gradeEnroll.filter(e=>e.streamid==s.streamid).map(e=>e.learnerid)).size;
+   html+=`<a href="learners.html?gradeid=${g.gradeid}&streamid=${s.streamid}">
+   ${esc(s.streamname)} (${n})</a>`;
+  });
+  html+='</details>';
+ });
+ html+='</details>';
+ $('learnerTree').innerHTML=html;
+}
+async function loadMyDetails(){
+ if(currentUser.type!=='teacher'||!currentUser.teacherid)return;
+ let yearId=$('liveYear').value,termId=$('liveTerm').value;
+ let allocs=await q(db.from('subjectteachers').select('*')
+  .eq('teacherid',currentUser.teacherid)
+  .eq('isactive',true).eq('isdeleted',false));
+ if(yearId)allocs=allocs.filter(a=>a.academicyearid==yearId);
+ if(termId)allocs=allocs.filter(a=>a.termid==termId);
+ let subjectNames=[...new Set(allocs.map(a=>{
+  let s=ref.subjects.find(x=>x.subjectid==a.subjectid);
+  return s?s.subjectname:'';
+ }).filter(Boolean))];
+ $('mySubjects').textContent=subjectNames.length?subjectNames.join(', '):'None allocated';
+
+ let classes=await q(db.from('classteachers').select('*')
+  .eq('schoolid',currentUser.schoolid).eq('section',currentUser.section)
+  .eq('teacherid',currentUser.teacherid)
+  .eq('isactive',true).eq('isdeleted',false));
+ if(yearId)classes=classes.filter(c=>c.academicyearid==yearId);
+ if(termId)classes=classes.filter(c=>c.termid==termId);
+ $('myClass').textContent=classes.length?classes.map(c=>{
+  let g=ref.grades.find(x=>x.gradeid==c.gradeid);
+  let s=ref.streams.find(x=>x.streamid==c.streamid);
+  return ((g?g.gradename:'')+' '+(s?s.streamname:'')).trim();
+ }).join(', '):'Not a class teacher';}
+
+async function refreshLive(){
+ if(!canLive)return;
+ if(!($('liveYear').value&&$('liveTerm').value&&$('liveExam').value)){
+  $('liveRows').innerHTML='<tr><td colspan="9">Select Year, Term and Exam</td></tr>';
+  return;
+ }
+ try{
+  let yearId=+$('liveYear').value,termId=+$('liveTerm').value;
+  let examName=$('liveExam').value;
+  let exams=ref.exams.filter(e=>e.examname===examName);
+  let examByGrade=new Map(exams.map(e=>[e.gradeid,e]));
+
+  let [allocs,enrollments,choices]=await Promise.all([
+   q(db.from('subjectteachers').select('*')
+    .eq('academicyearid',yearId).eq('termid',termId)
+    .eq('isactive',true).eq('isdeleted',false)),
+   q(db.from('enrollments').select('*')
+    .eq('schoolid',currentUser.schoolid)
+    .eq('academicyearid',yearId).eq('isactive',true)),
+   q(db.from('learnersubjects').select('*').eq('yearid',yearId))
+  ]);
+  let gradeIds=ref.grades.map(g=>g.gradeid);
+  let teacherIds=ref.teachers.map(t=>t.teacherid);
+  allocs=allocs.filter(a=>gradeIds.includes(a.gradeid)&&teacherIds.includes(a.teacherid));
+  if($('liveGrade').value)allocs=allocs.filter(a=>a.gradeid==$('liveGrade').value);
+  if($('liveStream').value)allocs=allocs.filter(a=>a.streamid==$('liveStream').value);
+  if($('liveSubject').value)allocs=allocs.filter(a=>a.subjectid==$('liveSubject').value);
+
+  let enrollIds=enrollments.map(e=>e.enrollmentid);
+  let marks=[];
+  let examIds=exams.map(e=>e.examid);
+  for(let i=0;i<enrollIds.length;i+=200){
+   marks.push(...await q(db.from('marks').select('*')
+    .in('examid',examIds)
+    .in('enrollmentid',enrollIds.slice(i,i+200))));
+  }
+  let learnerIds=[...new Set(enrollments.map(e=>e.learnerid))];
+  let learners=[];
+  for(let i=0;i<learnerIds.length;i+=200){
+   learners.push(...await q(db.from('learners')
+    .select('learnerid,admno,firstname,lastname,othernames')
+    .eq('schoolid',currentUser.schoolid)
+    .in('learnerid',learnerIds.slice(i,i+200))));
+  }
+  let learnerMap=new Map(learners.map(l=>[l.learnerid,l]));
+  let choiceSet=new Set(choices.map(c=>c.learnerid+'|'+c.subjectid+'|'+c.gradeid));
+  let markMap=new Map();
+  marks.forEach(m=>{
+   if(m.score!==null&&m.score!==undefined)
+    markMap.set(m.enrollmentid+'|'+m.subjectid+'|'+m.examid,+m.score);
+  });
+
+  liveRowsData=allocs.map(a=>{
+   let subject=ref.subjects.find(s=>s.subjectid==a.subjectid)||{};
+   let grade=ref.grades.find(g=>g.gradeid==a.gradeid)||{};
+   let stream=ref.streams.find(s=>s.streamid==a.streamid)||{};
+   let teacher=ref.teachers.find(t=>t.teacherid==a.teacherid)||{};
+   let exam=examByGrade.get(a.gradeid);
+   let expected=enrollments.filter(e=>
+    e.gradeid==a.gradeid&&e.streamid==a.streamid&&
+    (subject.iscompulsory||
+     choiceSet.has(e.learnerid+'|'+a.subjectid+'|'+a.gradeid)));
+   let withMarks=[],withoutMarks=[];
+   expected.forEach(e=>{
+    let l=learnerMap.get(e.learnerid)||{};
+    let learner={
+     admno:l.admno||'',
+     name:[l.firstname,l.othernames,l.lastname].filter(Boolean).join(' ')
+    };
+    let score=exam?markMap.get(e.enrollmentid+'|'+a.subjectid+'|'+exam.examid):undefined;
+    if(score!==undefined)withMarks.push({...learner,score});
+    else withoutMarks.push(learner);
+   });
+   let entered=withMarks.length,missing=withoutMarks.length;
+   let percent=expected.length?entered/expected.length*100:0;
+   let status=!expected.length?'Complete':
+    entered===0?'Not Started':missing===0?'Complete':'Incomplete';
+   return{
+    subjectid:a.subjectid,subject:subject.subjectname||'',
+    gradeid:a.gradeid,grade:grade.gradename||'',
+    streamid:a.streamid,stream:stream.streamname||'',
+    teacherid:a.teacherid,teacher:teacher.teachername||'',
+    examid:exam?exam.examid:null,
+    expected:expected.length,entered,missing,percent,status,
+    withMarks,withoutMarks
+   };
+  }).sort((a,b)=>
+   a.gradeid-b.gradeid||a.stream.localeCompare(b.stream)||
+   a.subject.localeCompare(b.subject));
+
+  await loadPublications(examIds);
+  renderLive();
+  $('liveUpdated').textContent='Live: '+new Date().toLocaleTimeString();
+ }catch(e){
+  $('liveRows').innerHTML=`<tr><td colspan="9">${esc(e.message)}</td></tr>`;
+ }
+}
+async function loadPublications(examIds){
+ livePublications=[];
+ try{
+  livePublications=await q(db.from('result_publications').select('*')
+   .eq('schoolid',currentUser.schoolid).in('examid',examIds));
+ }catch(e){
+  livePublications=[];
+ }
+}
+function publicationFor(row){
+ return livePublications.find(p=>p.examid==row.examid&&p.gradeid==row.gradeid);
+}
+function renderLive(){
+ let status=$('liveStatus').value;
+ let rows=liveRowsData.filter(r=>!status||r.status===status);
+ let expected=liveRowsData.reduce((a,r)=>a+r.expected,0);
+ let entered=liveRowsData.reduce((a,r)=>a+r.entered,0);
+ let teacherStatus=new Map();
+ liveRowsData.forEach(r=>{
+  if(!teacherStatus.has(r.teacherid))teacherStatus.set(r.teacherid,true);
+  if(r.missing>0)teacherStatus.set(r.teacherid,false);
+ });
+ let teachersDone=[...teacherStatus.values()].filter(Boolean).length;
+ let missingLearners=new Set();
+ liveRowsData.forEach(r=>r.withoutMarks.forEach(l=>missingLearners.add(l.admno+'|'+l.name)));
+
+ $('kSubjectsWith').textContent=liveRowsData.filter(r=>r.entered>0).length;
+ $('kSubjectsDone').textContent=liveRowsData.filter(r=>r.status==='Complete').length;
+ $('kSubjectsNot').textContent=liveRowsData.filter(r=>r.status==='Not Started').length;
+ $('kTeachersDone').textContent=teachersDone;
+ $('kTeachersPending').textContent=teacherStatus.size-teachersDone;
+ $('kLearnersMissing').textContent=missingLearners.size;
+ $('kCompletion').textContent=expected?Math.round(entered/expected*100)+'%':'0%';
+
+ let pubs=[...new Set(liveRowsData.map(r=>{
+  let p=publicationFor(r);return p?p.status:'draft';
+ }))];
+ $('kPublication').textContent=pubs.length?pubs.join(', ').toUpperCase():'DRAFT';
+ $('btnPublish').disabled=!canLive||pubs.every(s=>s==='published');
+ $('btnUnlock').disabled=!canLive||!pubs.includes('published');
+
+ $('liveRows').innerHTML=rows.length?rows.map(r=>{
+  let idx=liveRowsData.indexOf(r);
+  let cls=r.status==='Complete'?'complete':
+   r.status==='Not Started'?'notstarted':'incomplete';
+  return `<tr class="clickable" onclick="showDrilldown(${idx})">
+  <td>${esc(r.subject)}</td><td>${esc(r.grade)}</td><td>${esc(r.stream)}</td>
+  <td>${esc(r.teacher)}</td><td>${r.expected}</td><td>${r.entered}</td>
+  <td>${r.missing}</td><td>${Math.round(r.percent)}%</td>
+  <td><span class="badge ${cls}">${r.status}</span></td></tr>`;
+ }).join(''):'<tr><td colspan="9">No allocations found for selected filters</td></tr>';
+}
+function showDrilldown(idx){
+ let r=liveRowsData[idx];
+ $('drilldown').style.display='block';
+ $('drillTitle').textContent=
+  `${r.subject} - ${r.grade} ${r.stream} - ${r.teacher}`;
+ $('withMarks').innerHTML=r.withMarks.length?r.withMarks.map(l=>
+  `<tr><td>${esc(l.admno)}</td><td>${esc(l.name)}</td><td>${l.score}</td></tr>`
+ ).join(''):'<tr><td colspan="3">None</td></tr>';
+ $('withoutMarks').innerHTML=r.withoutMarks.length?r.withoutMarks.map(l=>
+  `<tr><td>${esc(l.admno)}</td><td>${esc(l.name)}</td><td>${esc(r.teacher)}</td></tr>`
+ ).join(''):'<tr><td colspan="3">None</td></tr>';
+ $('drilldown').scrollIntoView({behavior:'smooth'});
+}
+async function savePublication(status,reason){
+ let grades=[...new Map(liveRowsData
+  .filter(r=>r.examid)
+  .map(r=>[r.gradeid,r])).values()];
+ if(!grades.length)throw new Error('Select an exam with allocations first.');
+ for(let r of grades){
+  let grade=ref.grades.find(g=>g.gradeid==r.gradeid);
+  let data={
+   schoolid:currentUser.schoolid,
+   academicyearid:+$('liveYear').value,
+   termid:+$('liveTerm').value,
+   levelid:grade?grade.levelid:null,
+   gradeid:r.gradeid,
+   examid:r.examid,
+   status,
+   updatedat:new Date().toISOString()
+  };
+  if(status==='published'){
+   data.publishedby=currentUser.headid||currentUser.teacherid||null;
+   data.publishedat=new Date().toISOString();
+   data.unlockexpiresat=null;
+  }
+  if(status==='unlocked'){
+   data.unlockedby=currentUser.headid||currentUser.teacherid||null;
+   data.unlockedat=new Date().toISOString();
+   data.unlockreason=reason;
+   data.unlockexpiresat=new Date(Date.now()+24*60*60*1000).toISOString();
+  }
+  let res=await db.from('result_publications')
+   .upsert(data,{onConflict:'schoolid,examid,gradeid'});
+  if(res.error)throw res.error;
+ }
+ await refreshLive();
+}
+async function publishLive(){
+ if(!canLive)return alert('Only DOS, or Senior Teacher/Deputy in absence of DOS, can publish.');
+ let missing=liveRowsData.reduce((a,r)=>a+r.missing,0);
+ if(missing>0){
+  let reason=prompt(`There are ${missing} missing marks. Enter reason for publishing anyway:`);
+  if(!reason)return;
+ }
+ if(!confirm('Publish these results? Teachers will no longer edit marks.'))return;
+ try{
+  await savePublication('published');
+  alert('Results published.');
+ }catch(e){
+  alert('Publish failed. Confirm result_publications table exists.\n\n'+e.message);
+ }
+}
+async function unlockLive(){
+ if(!canLive)return alert('Only DOS, or Senior Teacher/Deputy in absence of DOS, can unlock.');
+ let reason=prompt('Reason for unlocking results:');
+ if(!reason)return;
+ try{
+  await savePublication('unlocked',reason);
+  alert('Results unlocked for 24 hours.');
+ }catch(e){alert(e.message)}
+}
+async function loadDashboard(){
+ let schoolid=currentUser.schoolid;
+ let section=currentUser.section;
+ let levelIds=ref.levels.map(x=>x.levelid);
+ let enrollments=await q(db.from('enrollments').select('learnerid,levelid')
+  .eq('schoolid',schoolid).eq('isactive',true));
+ $('statLearners').textContent=
+  new Set(enrollments.filter(e=>levelIds.includes(e.levelid))
+   .map(e=>e.learnerid)).size;
+ $('statTeachers').textContent=await countQuery(()=>
+  db.from('teachers').select('*',{count:'exact',head:true})
+   .eq('schoolid',schoolid).eq('section',section).eq('isdeleted',false))??'-';
+ $('statSubjects').textContent=ref.subjects.length;
+ $('statAdmins').textContent=await countQuery(()=>
+  db.from('headsofinstitutions').select('*',{count:'exact',head:true})
+   .eq('schoolid',schoolid).eq('section',section).eq('isactive',true))??'-';
+}
+setGreeting();
+setInterval(setGreeting,60000);
+setInterval(()=>{if(canLive&&$('liveExam').value)refreshLive()},15000);
+checkLogin().then(async ok=>{
+ if(ok){
+  await loadSchool();
+  await loadReference();
+  await loadDashboard();
+ }
+});
+</script>
+<script>
+(function hideTeachersManagementForDOS(){
+ let user=null;
+ try{user=JSON.parse(localStorage.getItem('banatiUser')||'null')}catch(e){}
+ if(!user)return;
+ let role=String(user.role||user.title||user.position||'').trim().toLowerCase();
+ let isDOS=role==='dos'||role.includes('director of studies');
+ if(!isDOS)return;
+ document.querySelectorAll('a,button,.card,.menu-card,.dashboard-card')
+ .forEach(el=>{
+  let href=String(el.getAttribute('href')||'').toLowerCase();
+  let onclick=String(el.getAttribute('onclick')||'').toLowerCase();
+  let text=String(el.textContent||'').trim().toLowerCase();
+  if(
+   href.includes('teacherregistration')||
+   href.includes('teachersmanagement')||
+   href.includes('teacher-management')||
+   onclick.includes('teacherregistration')||
+   onclick.includes('teachersmanagement')||
+   text.includes('teachers management')||
+   text.includes('teacher management')||
+   text.includes('teacher registration')
+  ){
+   let card=el.closest('.card,.menu-card,.dashboard-card')||el;
+   card.style.display='none';
+  }
+ });
+})();
+</script>
+<script>
+(function pendingApprovalLock(){
+  function applyLock(){
+    let school=null;
+    try{school=JSON.parse(localStorage.getItem('banatiSchool')||'null')}catch(e){}
+    if(!school || school.isapproved!==false) return;
+    if(!document.getElementById('pendingBanner')){
+      let banner=document.createElement('div');
+      banner.id='pendingBanner';
+      banner.style.cssText='background:#fff7ed;border:2px solid #f59e0b;color:#9a3412;padding:16px;border-radius:12px;margin:16px;font-weight:bold;text-align:center';
+      banner.innerHTML='⏳ AWAITING APPROVAL<br><span style="font-weight:normal">Your school registration is pending Super Admin approval. You can view this dashboard, but all modules are locked until approval.</span>';
+      let main=document.querySelector('main')||document.body;
+      main.insertBefore(banner, main.firstChild);
+    }
+    document.querySelectorAll('a').forEach(a=>{
+      if(a.classList.contains('logout')) return;
+      a.style.opacity='0.45';
+      a.style.pointerEvents='none';
+    });
+  }
+  applyLock();
+  setInterval(applyLock,1000);
+})();
+</script>
+<script>
+(function subjectsOfferedSeniorOnly(){
+  function apply(){
+    let user=null, school=null;
+    try{user=JSON.parse(localStorage.getItem('banatiUser')||'null')}catch(e){}
+    try{school=JSON.parse(localStorage.getItem('banatiSchool')||'null')}catch(e){}
+    let section=user ? Number(user.section) : 0;
+    let schoolType=String((school&&school.schooltype)||(user&&user.schooltype)||'').toLowerCase();
+    let isSenior = section===3 || (!section && schoolType.includes('senior'));
+    document.querySelectorAll('a[href="SUBJECTSOFFERED.html"]').forEach(a=>{
+      a.style.display = isSenior ? '' : 'none';
+    });
+  }
+  apply();
+  setInterval(apply,1000);
+})();
+</script>
+</body>
+</html>
+

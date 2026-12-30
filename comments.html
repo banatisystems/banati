@@ -1,0 +1,304 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Banati - Comments</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box;font-family:Arial,sans-serif}
+body{margin:0;background:#f3f7fc;color:#17233b}
+.header{background:linear-gradient(135deg,#08265c,#1677ff);color:white;padding:24px}
+.header h1{margin:0;font-size:28px}
+.header p{margin:6px 0 0;color:#dbeafe}
+.wrap{max-width:1250px;margin:22px auto;padding:0 16px 30px}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;margin-bottom:16px}
+.left,.right{display:flex;gap:10px;flex-wrap:wrap}
+button,a.btn{border:0;padding:12px 17px;border-radius:10px;font-weight:bold;cursor:pointer;text-decoration:none;display:inline-block}
+button:disabled{opacity:.45;cursor:not-allowed}
+.back{background:white;color:#08265c;border:1px solid #d7e2f0}
+.add{background:#22c55e;color:white}
+.saveAll{background:#1677ff;color:white}
+.card{background:white;border-radius:18px;box-shadow:0 10px 28px rgba(16,42,76,.11);overflow:auto}
+table{width:100%;border-collapse:collapse;min-width:1000px}
+th{background:#08265c;color:white;padding:15px 12px;text-align:left;font-size:14px}
+td{padding:11px;border-bottom:1px solid #edf2f7;vertical-align:top}
+tr:hover td{background:#f8fbff}
+input,textarea{width:100%;padding:11px;border:1px solid #d7e2f0;border-radius:9px;font-size:14px}
+input:disabled,textarea:disabled{background:#eef2f8;color:#475569}
+textarea{min-height:72px;resize:vertical;line-height:1.4}
+.score{text-align:center;font-weight:bold;color:#08265c}
+.update{background:#1677ff;color:white;width:100%;margin-bottom:7px}
+.delete{background:#fee2e2;color:#b91c1c;width:100%}
+.msg{padding:13px 15px;border-radius:11px;margin-bottom:14px;display:none;font-weight:bold}
+.ok{display:block;background:#dcfce7;color:#166534}
+.err{display:block;background:#fee2e2;color:#991b1b}
+.badge{display:inline-block;background:#fef3c7;color:#92400e;padding:5px 9px;border-radius:20px;font-size:12px;font-weight:bold;margin-top:6px}
+#roleMsg{padding:13px 15px;border-radius:11px;margin-bottom:14px;background:#eff6ff;font-weight:bold}
+@media(max-width:700px){.toolbar{display:block}.right{margin-top:10px}}
+</style>
+</head>
+<body>
+<div class="header">
+<h1>💬 Report Comments</h1>
+<p>Class Teacher and Principal comments only</p>
+</div>
+
+<div class="wrap">
+<div id="roleMsg">Checking login...</div>
+<div class="toolbar">
+<div class="left">
+<a class="btn back" href="dashboard.html">&lt; Back to dashboard</a>
+<button class="add" id="btnAdd" onclick="addRow()">+ Add comment</button>
+</div>
+<div class="right">
+<button class="saveAll" id="btnSaveAll" onclick="updateAll()">💾 Update all</button>
+</div>
+</div>
+
+<div class="msg" id="msg"></div>
+
+<div class="card">
+<table>
+<thead>
+<tr>
+<th style="width:115px">Min Score</th>
+<th style="width:115px">Max Score</th>
+<th>Class Teacher Comments</th>
+<th>Principal Comments</th>
+<th style="width:130px">Action</th>
+</tr>
+</thead>
+<tbody id="tbody">
+<tr><td colspan="5">Loading comments...</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+
+<script>
+const SUPABASE_URL="https://qtzmstwfvmglttnlxolu.supabase.co";
+const SUPABASE_ANON_KEY="sb_publishable_0tyt37Aj_woa9DlFNkB6YA_-l74ZuJI";
+const db=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+const $=id=>document.getElementById(id);
+
+const sectionNames={1:'Primary',2:'Junior',3:'Senior'};
+const principalRoles=['Super Admin','Head of Institution','Chief Principal','Principal',
+ 'Senior Headteacher','Headteacher'];
+const deputyRoles=['Deputy Principal Academics','Deputy Principal Administration',
+ 'Deputy Headteacher'];
+
+let currentUser=null,rows=[],usingLegacy=false;
+let isPrincipal=false,isClassTeacher=false,principalExists=true;
+try{currentUser=JSON.parse(localStorage.getItem('banatiUser')||'null')}catch(e){}
+
+function mySchoolId(){return currentUser.schoolid}
+function mySection(){return +currentUser.section}
+function canEditAny(){return isPrincipal||isClassTeacher}
+
+function showMsg(text,ok=true){
+ let m=$('msg');
+ m.textContent=text;
+ m.className='msg '+(ok?'ok':'err');
+ setTimeout(()=>m.className='msg',3500);
+}
+function esc(v){
+ return String(v??'').replaceAll('&','&amp;')
+ .replaceAll('<','&lt;').replaceAll('"','&quot;');
+}
+
+async function loadAccess(){
+ if(!currentUser||!currentUser.schoolid||!currentUser.section){
+  location.href='login.html';return false;
+ }
+ let jobs=[
+  db.from('administrators').select('role,isactive,isdeleted')
+   .eq('schoolid',mySchoolId()).eq('section',mySection())
+ ];
+ if(currentUser.teacherid){
+  jobs.push(db.from('classteachers').select('classteacherid')
+   .eq('schoolid',mySchoolId()).eq('section',mySection())
+   .eq('teacherid',currentUser.teacherid)
+   .eq('isactive',true).eq('isdeleted',false).limit(1));
+ }
+ let results=await Promise.all(jobs);
+ let admins=(results[0].data||[]).filter(x=>x.isdeleted!==true&&x.isactive!==false);
+ principalExists=admins.some(x=>principalRoles.includes(x.role));
+
+ isPrincipal=principalRoles.includes(currentUser.role)||
+  (!principalExists&&deputyRoles.includes(currentUser.role));
+ isClassTeacher=!!(results[1]&&results[1].data&&results[1].data.length);
+
+ let mode=isPrincipal&&isClassTeacher?'Principal and Class Teacher: edit both comment columns'
+  :isPrincipal?(principalExists?'Principal: edit Principal Comments, score ranges, Add/Delete':'Acting Principal: edit Principal Comments, score ranges, Add/Delete')
+  :isClassTeacher?'Class Teacher: edit Class Teacher Comments only'
+  :'View only: Class Teacher and Principal only';
+
+ $('roleMsg').textContent=(currentUser.name||'')+' - '+(currentUser.role||'')+' - '+
+  sectionNames[mySection()]+' Section - '+mode;
+ $('btnAdd').disabled=!isPrincipal;
+ $('btnSaveAll').disabled=!canEditAny();
+ return true;
+}
+
+async function loadComments(){
+ let {data,error}=await db.from('comments').select('*')
+  .order('minscore',{ascending:false});
+ if(error){showMsg(error.message,false);return}
+ let all=data||[];
+ let mine=all.filter(x=>x.schoolid==mySchoolId()&&x.section==mySection());
+ let legacy=all.filter(x=>!x.schoolid);
+ rows=mine.length?mine:legacy.length?legacy:all;
+ usingLegacy=!mine.length&&rows.length>0;
+ render();
+}
+
+function render(){
+ $('tbody').innerHTML=rows.length?rows.map((r,i)=>`
+ <tr>
+  <td>
+   <input class="score" type="number" step="0.01" id="min${i}" value="${r.minscore}" ${isPrincipal?'':'disabled'}>
+   ${usingLegacy?'<span class="badge">Template</span>':r.commentid?'':'<span class="badge">New</span>'}
+  </td>
+  <td><input class="score" type="number" step="0.01" id="max${i}" value="${r.maxscore}" ${isPrincipal?'':'disabled'}></td>
+  <td><textarea id="ct${i}" ${isClassTeacher?'':'disabled'}>${esc(r.classteachercomments)}</textarea></td>
+  <td><textarea id="pc${i}" ${isPrincipal?'':'disabled'}>${esc(r.principalcomments)}</textarea></td>
+  <td>
+   <button class="update" onclick="updateRow(${i})" ${canEditAny()?'':'disabled'}>${r.commentid&&!usingLegacy?'Update':'Save'}</button>
+   <button class="delete" onclick="deleteRow(${i})" ${isPrincipal?'':'disabled'}>Delete</button>
+  </td>
+ </tr>`).join('')
+ :'<tr><td colspan="5">No comments found.</td></tr>';
+}
+
+function collect(i){
+ let old=rows[i]||{};
+ return {
+  schoolid:mySchoolId(),
+  section:mySection(),
+  minscore:isPrincipal?Number($('min'+i).value):Number(old.minscore),
+  maxscore:isPrincipal?Number($('max'+i).value):Number(old.maxscore),
+  classteachercomments:isClassTeacher?$('ct'+i).value.trim():(old.classteachercomments||''),
+  principalcomments:isPrincipal?$('pc'+i).value.trim():(old.principalcomments||'')
+ };
+}
+function valid(x){
+ if(isNaN(x.minscore)||isNaN(x.maxscore))return 'Enter min and max score.';
+ if(x.minscore<0||x.maxscore>100)return 'Score must be between 0 and 100.';
+ if(x.minscore>x.maxscore)return 'Min score cannot be above max score.';
+ if(isClassTeacher&&!x.classteachercomments)return 'Enter class teacher comment.';
+ if(isPrincipal&&!x.principalcomments)return 'Enter principal comment.';
+ return '';
+}
+function validAll(list){
+ for(let x of list){
+  let v=valid(x);if(v)return v;
+ }
+ let sorted=[...list].sort((a,b)=>a.minscore-b.minscore);
+ for(let i=1;i<sorted.length;i++){
+  if(sorted[i].minscore<=sorted[i-1].maxscore)
+   return 'Score ranges overlap: '+sorted[i-1].minscore+'-'+sorted[i-1].maxscore+
+    ' and '+sorted[i].minscore+'-'+sorted[i].maxscore;
+ }
+ return '';
+}
+function blockIfNoEdit(){
+ if(canEditAny())return false;
+ alert('BLOCKED: Only Class Teacher and Principal can make comments. Deputy acts only if no Principal.');
+ return true;
+}
+async function copyLegacyToSchool(list){
+ let {error}=await db.from('comments').insert(list);
+ if(error)throw error;
+}
+
+async function updateRow(i){
+ if(blockIfNoEdit())return;
+ try{
+  if(usingLegacy){
+   let list=rows.map((r,j)=>collect(j));
+   let v=validAll(list);
+   if(v){showMsg(v,false);return}
+   await copyLegacyToSchool(list);
+  }else{
+   let x=collect(i);
+   let list=rows.map((r,j)=>j===i?x:{
+    schoolid:mySchoolId(),section:mySection(),
+    minscore:+r.minscore,maxscore:+r.maxscore,
+    classteachercomments:r.classteachercomments||'',
+    principalcomments:r.principalcomments||''
+   });
+   let v=validAll(list);
+   if(v){showMsg(v,false);return}
+   let q=rows[i].commentid
+    ?db.from('comments').update(x).eq('commentid',rows[i].commentid)
+     .eq('schoolid',mySchoolId()).eq('section',mySection())
+    :db.from('comments').insert(x);
+   let {error}=await q;
+   if(error)throw error;
+  }
+  showMsg('Comment updated successfully.');
+  loadComments();
+ }catch(e){showMsg(e.message,false)}
+}
+
+async function updateAll(){
+ if(blockIfNoEdit())return;
+ try{
+  let list=rows.map((r,i)=>collect(i));
+  let v=validAll(list);
+  if(v){showMsg(v,false);return}
+  if(usingLegacy){
+   await copyLegacyToSchool(list);
+  }else{
+   for(let i=0;i<rows.length;i++){
+    let q=rows[i].commentid
+     ?db.from('comments').update(list[i]).eq('commentid',rows[i].commentid)
+      .eq('schoolid',mySchoolId()).eq('section',mySection())
+     :db.from('comments').insert(list[i]);
+    let {error}=await q;
+    if(error)throw error;
+   }
+  }
+  showMsg('All comments updated successfully.');
+  loadComments();
+ }catch(e){showMsg(e.message,false)}
+}
+
+function addRow(){
+ if(!isPrincipal){alert('Only Principal can add comment ranges. Deputy acts only if no Principal.');return}
+ rows.push({commentid:null,minscore:0,maxscore:0,
+  classteachercomments:'',principalcomments:''});
+ render();
+ window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'});
+}
+
+async function deleteRow(i){
+ if(!isPrincipal){alert('Only Principal can delete comment ranges. Deputy acts only if no Principal.');return}
+ if(!confirm('Delete this comment?'))return;
+ try{
+  if(usingLegacy){
+   let list=rows.filter((r,j)=>j!==i).map(r=>({
+    schoolid:mySchoolId(),section:mySection(),
+    minscore:+r.minscore,maxscore:+r.maxscore,
+    classteachercomments:r.classteachercomments||'',
+    principalcomments:r.principalcomments||''
+   }));
+   if(list.length)await copyLegacyToSchool(list);
+  }else if(rows[i].commentid){
+   let {error}=await db.from('comments').delete()
+    .eq('commentid',rows[i].commentid)
+    .eq('schoolid',mySchoolId()).eq('section',mySection());
+   if(error)throw error;
+  }
+  showMsg('Comment deleted.');
+  loadComments();
+ }catch(e){showMsg(e.message,false)}
+}
+
+(async()=>{
+ if(await loadAccess())loadComments();
+})();
+</script>
+</body>
+</html>
