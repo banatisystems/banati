@@ -1,7 +1,10 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Banati - Login</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#08265c">
+<link rel="apple-touch-icon" href="icon-512.png">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 *{box-sizing:border-box;font-family:Arial,sans-serif}
@@ -154,4 +157,25 @@ async function forgotPassword(){
  finally{unbusy('btnForgot');}}
 $('password').addEventListener('keydown',e=>{
  if(e.key==='Enter')showMsg('Choose LOGIN AS TEACHER or LOGIN AS ADMINISTRATOR.',false);});
-</script></body></html>
+</script>
+<script>
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js");
+}
+let deferredPrompt;
+window.addEventListener("beforeinstallprompt", e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  const btn = document.createElement("button");
+  btn.textContent = "Install Banati App";
+  btn.style.cssText = "position:fixed;bottom:20px;left:50%;transform:translateX(-50%);width:auto;background:#08265c;color:#fff;border:none;padding:14px 22px;border-radius:30px;font-size:16px;font-weight:bold;cursor:pointer;z-index:9999;box-shadow:0 4px 14px rgba(0,0,0,.3)";
+  btn.onclick = async () => {
+    btn.remove();
+    deferredPrompt.prompt();
+    await deferredPrompt.userChoice;
+    deferredPrompt = null;
+  };
+  document.body.appendChild(btn);
+});
+</script>
+</body></html>
