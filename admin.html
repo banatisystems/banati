@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -99,6 +99,7 @@ td{padding:10px;border-bottom:1px solid #e3e8f2;vertical-align:top}
 const SUPABASE_URL="https://qtzmstwfvmglttnlxolu.supabase.co";
 const SUPABASE_ANON_KEY="sb_publishable_0tyt37Aj_woa9DlFNkB6YA_-l74ZuJI";
 const SUPER_ADMIN_EMAIL="benjaminesamwama@gmail.com";
+const TEMPLATE_SCHOOL_ID=1;
 const db=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
 const $=id=>document.getElementById(id);
 let schools=[];
@@ -178,7 +179,8 @@ function render(){
    ${st!=='approved'?`<button class="green" onclick="approve(${s.schoolid})">Approve</button>`:''}
    ${st==='pending'?`<button class="red" onclick="reject(${s.schoolid})">Reject</button>`:''}
    ${st==='approved'?`<button class="orange" onclick="extendTrial(${s.schoolid})">Extend Trial</button>
-   <button class="purple" onclick="activate(${s.schoolid})">Activate Subscription</button>`:''}
+   <button class="purple" onclick="activate(${s.schoolid})">Activate Subscription</button>
+   <button class="dark" onclick="seedSchool(${s.schoolid})">Seed Periods/Rules</button>`:''}
    ${s.isactive
      ?`<button class="grey" onclick="setActive(${s.schoolid},false)">Deactivate</button>`
      :`<button class="dark" onclick="setActive(${s.schoolid},true)">Reactivate</button>`}
@@ -193,13 +195,71 @@ async function updateSchool(id,fields,success){
  await loadSchools();
 }
 function findSchool(id){return schools.find(s=>s.schoolid==id)}
+function sectionForLevel(levelid){
+ if(levelid==1||levelid==2)return 1;
+ if(levelid==3)return 2;
+ if(levelid==4)return 3;
+ return null;
+}
+async function seedTable(table,idField,schoolId){
+ let existing=await db.from(table)
+  .select(idField,{count:'exact',head:true})
+  .eq('schoolid',schoolId);
+ if(existing.error)throw new Error(table+': '+existing.error.message);
+ if(existing.count>0)return table+': already has '+existing.count;
+
+ let tpl=await db.from(table).select('*').eq('schoolid',TEMPLATE_SCHOOL_ID);
+ if(tpl.error)throw new Error(table+': '+tpl.error.message);
+ if(!tpl.data||!tpl.data.length)throw new Error(table+': no template rows');
+
+ let rows=tpl.data.map(r=>{
+  let x={...r};
+  delete x[idField];
+  delete x.createdat;
+  delete x.updatedat;
+  x.schoolid=schoolId;
+  x.section=sectionForLevel(+x.levelid);
+  return x;
+ });
+
+ let ins=await db.from(table).insert(rows);
+ if(ins.error)throw new Error(table+': '+ins.error.message);
+ return table+': copied '+rows.length;
+}
+async function seedSchool(id){
+ let s=findSchool(id);
+ if(id==TEMPLATE_SCHOOL_ID)return alert('This is template school.');
+ if(!confirm('Seed periods and rules for '+s.schoolname+'?'))return;
+ try{
+  let result=[];
+  result.push(await seedTable('periods','periodid',id));
+  result.push(await seedTable('subjectlessons','subjectlessonid',id));
+  result.push(await seedTable('subjectlessonsjunior','subjectlessonid',id));
+  result.push(await seedTable('seniorrules','seniorruleid',id));
+  show('panelMsg','Seeded '+s.schoolname+': '+result.join(' | '),true);
+ }catch(e){
+  show('panelMsg','Seed failed: '+e.message,false);
+ }
+}
 async function approve(id){
  let s=findSchool(id);
  let days=prompt('Approve '+s.schoolname+'\n\nEnter trial period in days:',30);
  if(days===null)return;
  days=Number(days);
  if(!days||days<1)return alert('Enter valid trial days, e.g. 30');
- if(!confirm('Approve '+s.schoolname+' with '+days+' trial days?'))return;
+ if(!confirm('Approve '+s.schoolname+' with '+days+' trial days?\n\nPeriods and rules will be seeded automatically.'))return;
+
+ try{
+  if(id!=TEMPLATE_SCHOOL_ID){
+   await seedTable('periods','periodid',id);
+   await seedTable('subjectlessons','subjectlessonid',id);
+   await seedTable('subjectlessonsjunior','subjectlessonid',id);
+   await seedTable('seniorrules','seniorruleid',id);
+  }
+ }catch(e){
+  return show('panelMsg','Approval stopped. Seed failed: '+e.message,false);
+ }
+
  await updateSchool(id,{
   isapproved:true,
   status:'Approved',
@@ -208,7 +268,7 @@ async function approve(id){
   trialstartdate:dateOnly(new Date()),
   trialenddate:addDays(days),
   isactive:true
- },s.schoolname+' approved. Trial ends '+addDays(days)+'.');
+ },s.schoolname+' approved and seeded. Trial ends '+addDays(days)+'.');
 }
 async function reject(id){
  let s=findSchool(id);
