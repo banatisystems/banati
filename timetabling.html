@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Banati - Timetabling</title>
@@ -105,7 +105,7 @@ h2{color:#0f2a5c;margin:0 0 12px}.req{color:red}#genStatus{font-weight:bold;marg
 <div class="buttons"><button onclick="checkClashes()">Check Clashes</button>
 <button class="primary" id="btnGenerate" onclick="generatePrimary()">Generate New Timetable</button></div>
 <div style="margin-top:10px;padding:10px;background:#fff3cd;border:1px solid #ffe08a;border-radius:8px;font-weight:bold">
-Note: Generate at least 20 times before changing rules. A timetable may fail once due to random placement, then succeed on another generation.
+The solver will test many timetables and save the best one. A timetable may fail once due to random placement, then succeed on another generation.
 </div>
 <div id="genStatus"></div></div><div><h3>Reports</h3>
 <button class="printbtn" id="btnPrintMaster" onclick="printReport('master')">Print Master Timetable</button>
@@ -173,7 +173,7 @@ async function loadLevels(){
  $('level').innerHTML=sections.filter(s=>s.order==mySection()).map(s=>`<option value="${s.order}">${s.name}</option>`).join('');
  $('level').value=mySection();lockAll();lockRule();$('level').onchange();applyAccess();}
 function showTab(t){
- if((t==='periods'||t==='rules')&&!isDOS())t='generate';
+if((t==='periods'||t==='rules')&&!isDOS())t='generate';
  ['periods','rules','generate'].forEach(x=>{let cap=x[0].toUpperCase()+x.slice(1);$('form'+cap).style.display=x===t?'block':'none';$('tab'+cap).className=x===t?'on':''});
  if(t==='generate')loadGenerate()}
 $('level').onchange=()=>{currentSectionOrder=$('level').value;
@@ -332,10 +332,10 @@ async function generatePrimary(){
  let genLevels=currentSectionOrder==3?[4]:currentSectionOrder==2?[3]:[1,2];
  let yearId=+$('gYear').value,termId=+$('gTerm').value;
  if(!yearId||!termId){alert('Select Year and Term.');return}
- if(!confirm('Generate new '+currentSectionName+' timetable?\n\nNote: Generate at least 20 times before changing rules.'))return;
+ if(!confirm('Generate new '+currentSectionName+' timetable?\n\nThe solver will test many timetables and save the best one.'))return;
  $('genStatus').textContent='Generating please wait...';
  let [assign,allPeriods,rules,subjects,offerings]=await Promise.all([
-  db.from('subjectteachers').select('*').eq('academicyearid',yearId).eq('termid',termId).eq('isactive',true).eq('isdeleted',false),
+  db.from('subjectteachers').select('*').eq('schoolid',mySchoolId()).eq('academicyearid',yearId).eq('termid',termId).eq('isactive',true).eq('isdeleted',false),
   db.from('periods').select('*').in('levelid',genLevels).eq('isdeleted',false).order('sortorder'),
   currentSectionOrder==3?db.from('seniorrules').select('*').eq('levelid',4).eq('academicyearid',yearId).eq('termid',termId).eq('isactive',true)
    :db.from(rulesTable()).select('*').in('levelid',genLevels).eq('isactive',true),
@@ -348,7 +348,8 @@ async function generatePrimary(){
  assign.data=(assign.data||[]).filter(a=>schoolTeacherIds.has(a.teacherid));
  allPeriods.data=(allPeriods.data||[]).filter(p=>(!p.schoolid||p.schoolid==mySchoolId())&&(!p.section||p.section==mySection()));
  rules.data=(rules.data||[]).filter(r=>(!r.schoolid||r.schoolid==mySchoolId())&&(!r.section||r.section==mySection()));
- let gradeById={},teacherById={},subjectById={},ruleByKey={};
+
+let gradeById={},teacherById={},subjectById={},ruleByKey={};
  gGrades.forEach(x=>gradeById[x.gradeid]=x);gTeachers.forEach(x=>teacherById[x.teacherid]=x);
  (subjects.data||[]).forEach(x=>subjectById[x.subjectid]=x);
  (rules.data||[]).forEach(r=>{let k=r.levelid+'_'+r.subjectid;
@@ -357,7 +358,7 @@ async function generatePrimary(){
  (allPeriods.data||[]).forEach(p=>{if(periodsByLevel[p.levelid])periodsByLevel[p.levelid].push(p)});
  let days=[1,2,3,4,5],dayNames={1:'MON',2:'TUE',3:'WED',4:'THU',5:'FRI'};
  let shuffle=a=>a.sort(()=>Math.random()-0.5);
- let jobs=[],seniorStreams=[],activityRules=[],electiveRules=[];
+ let jobs=[],seniorStreams=[],activityRules=[],electiveRules=[],preProblems=[];
  if(currentSectionOrder==3){
   let allocs=(assign.data||[]).filter(a=>{let g=gradeById[a.gradeid];
    return g&&+g.levelid==4&&a.academicyearid==yearId&&a.termid==termId});
@@ -387,13 +388,28 @@ async function generatePrimary(){
  }else{
   (assign.data||[]).forEach(a=>{let grade=gradeById[a.gradeid];
    if(!grade||!genLevels.includes(+grade.levelid))return;
-   let rule=ruleByKey[grade.levelid+'_'+a.subjectid];if(!rule)return;
+   let rule=ruleByKey[grade.levelid+'_'+a.subjectid];
+   if(!rule){preProblems.push('No rule: '+(subjectById[a.subjectid]?.subjectname||a.subjectid));return}
    if(!teacherInSection(teacherById[a.teacherid]))return;
    jobs.push({kind:'compulsory',a,levelid:+grade.levelid,rule,lessons:+rule.lessonsperweek||0,doubles:+rule.doublecount||0})});
  }
  if(!jobs.length){$('genStatus').textContent='';alert('No '+currentSectionName+' assignments/rules.');return}
- let placed=null;
- for(let attempt=0;attempt<500&&!placed;attempt++){
+ if(currentSectionOrder!=3){
+  let seen={},streamTot={},teacherTot={};
+  jobs.forEach(j=>{let k=j.a.gradeid+'_'+j.a.streamid,dk=k+'_'+j.a.subjectid;
+   if(seen[dk])preProblems.push('Duplicate allocation: '+(subjectById[j.a.subjectid]?.subjectname||j.a.subjectid)+' stream '+j.a.streamid);
+   seen[dk]=1;streamTot[k]=(streamTot[k]||0)+j.lessons;teacherTot[j.a.teacherid]=(teacherTot[j.a.teacherid]||0)+j.lessons;
+   if(j.doubles*2>j.lessons)preProblems.push('Doubles exceed lessons: '+(subjectById[j.a.subjectid]?.subjectname||j.a.subjectid));
+   if(j.lessons>5*(+j.rule.maxperday||1))preProblems.push('Max per day too small: '+(subjectById[j.a.subjectid]?.subjectname||j.a.subjectid));});
+  [...new Map(jobs.map(j=>[j.a.gradeid+'_'+j.a.streamid,j])).values()].forEach(j=>{
+   let slots=periodsByLevel[j.levelid].filter(p=>p.isteachingperiod).length*5,tot=streamTot[j.a.gradeid+'_'+j.a.streamid];
+   if(tot!=slots)preProblems.push('Stream '+j.a.streamid+' lessons '+tot+' but teaching slots '+slots);});
+  let maxSlots=Math.max(...genLevels.map(l=>periodsByLevel[l].filter(p=>p.isteachingperiod).length*5));
+  Object.keys(teacherTot).forEach(t=>{if(teacherTot[t]>maxSlots)preProblems.push('Teacher overload: '+((teacherById[t]||{}).teachername||t)+' '+teacherTot[t]+' lessons, slots '+maxSlots)});
+  if(preProblems.length){$('genStatus').textContent='Preflight failed';alert('Fix these first:\n\n'+[...new Set(preProblems)].join('\n'));return}
+ }
+ let placed=null,bestPlaced=null,bestScore=1e18,deadline=Date.now()+4000;
+ for(let attempt=0;attempt<400&&Date.now()<deadline&&bestScore>0;attempt++){
   let rows=[],classBusy={},teacherBusy=[],perDay={},ok=true;
   let teach4=(periodsByLevel[4]||[]).filter(p=>p.isteachingperiod);
   let activityTimes=new Set();
@@ -448,39 +464,100 @@ async function generatePrimary(){
   }
   let units=[];
   jobs.filter(j=>j.kind=='compulsory').forEach(j=>{
-   for(let i=0;i<j.doubles;i++)units.push({j,size:2});
-   for(let i=0;i<j.lessons-j.doubles*2;i++)units.push({j,size:1});
+   for(let i=0;i<j.doubles;i++)units.push({j,size:2,done:false});
+   for(let i=0;i<j.lessons-j.doubles*2;i++)units.push({j,size:1,done:false});
   });
-  units.sort((x,y)=>y.size-x.size||Math.random()-0.5);
-  for(let u of units){
+  shuffle(units);
+  let coreName=n=>/math|english|kiswahili|science|literacy|numeracy/i.test(n||'');
+  let subjName=j=>(subjectById[j.a.subjectid]||{}).subjectname||'';
+  function optionsFor(u){
    let j=u.j,teach=periodsByLevel[j.levelid].filter(p=>p.isteachingperiod),options=[];
+   let brk=periodsByLevel[j.levelid].find(p=>p.isbreak);
    days.forEach(day=>{teach.forEach((p,idx)=>{
     let ps=u.size===2?[p,teach[idx+1]]:[p];
     if(u.size===2&&(!ps[1]||mins(ps[1].starttime)!==mins(p.endtime)))return;
-    if((j.rule.mustbebeforebreak||j.rule.notinafternoon)&&mins(p.starttime)>=720)return;
+    if(j.rule.mustbebeforebreak&&brk&&p.sortorder>brk.sortorder)return;
+    if(j.rule.notinafternoon&&mins(p.starttime)>=720)return;
     if(j.rule.notfirstperiod&&idx===0)return;
     if(j.rule.notlastperiod&&idx===teach.length-1)return;
+    if(j.rule.isfixedtime&&j.rule.fixedday&&day!=j.rule.fixedday)return;
+    if(j.rule.isfixedtime&&j.rule.fixedperiodsort&&p.sortorder!=j.rule.fixedperiodsort)return;
     let dk=j.a.gradeid+'_'+j.a.streamid+'_'+j.a.subjectid+'_'+day;
     if((perDay[dk]||0)+u.size>(+j.rule.maxperday||1))return;
     if(u.size===2&&(perDay[dk]||0)>0)return;
-
-for(let pp of ps){
+    for(let pp of ps){
      if(classBusy[j.a.gradeid+'_'+j.a.streamid+'_'+day+'_'+pp.periodid])return;
      if(teacherBusy.find(x=>x.teacherid==j.a.teacherid&&x.day==day&&overlap(x,pp)))return;
     }
-    options.push({day,ps,dk});
+    let cost=Math.random()*3;
+    if(j.rule.preferredperiod&&p.periodnumber!=j.rule.preferredperiod)cost+=6;
+    if(coreName(subjName(j))&&mins(p.starttime)>=720)cost+=currentSectionOrder==1?12:8;
+    if(currentSectionOrder==1&&coreName(subjName(j)))cost+=idx*1.5;
+    if(currentSectionOrder==1&&j.levelid==1&&u.size===2)cost+=8;
+    let same=rows.filter(r=>r.streamid==j.a.streamid&&r.subjectid==j.a.subjectid);
+    if(same.some(r=>r.sortorder==p.sortorder&&r.dayofweek!=day))
+      cost+=(j.levelid==1?-4:(j.rule.nosameperiodtwice?12:4));
+    if(j.lessons<=3&&same.some(r=>Math.abs(r.dayofweek-day)==1))cost+=5;
+    let tIdx=rows.filter(r=>r.teacherid==j.a.teacherid&&r.dayofweek==day).map(r=>r.sortorder);
+    if(tIdx.filter(x=>Math.abs(x-p.sortorder)==1).length>=2)cost+=5;
+    options.push({day,ps,dk,cost});
    })});
-   if(!options.length){ok=false;break}
-   shuffle(options);let chosen=options[0];perDay[chosen.dk]=(perDay[chosen.dk]||0)+u.size;
-   chosen.ps.forEach(pp=>{
-    classBusy[j.a.gradeid+'_'+j.a.streamid+'_'+chosen.day+'_'+pp.periodid]=true;
-    teacherBusy.push({teacherid:j.a.teacherid,day:chosen.day,starttime:pp.starttime,endtime:pp.endtime});
-    rows.push(makeRow(yearId,termId,j.levelid,j.a.gradeid,j.a.streamid,chosen.day,dayNames[chosen.day],pp,j.a.subjectid,subjectById[j.a.subjectid],j.a.teacherid,teacherById[j.a.teacherid]));
-   });
+   return options.sort((a,b)=>a.cost-b.cost);
   }
-  if(ok)placed=rows;
+  function scoreRows(rs){
+   let pen=0,groups={},tGroups={};
+   rs.filter(r=>r.subjectid&&r.isteachingperiod).forEach(r=>{
+    let k=r.gradeid+'_'+r.streamid+'_'+r.subjectid;(groups[k]=groups[k]||[]).push(r);
+    if(r.teacherid){let tk=r.teacherid+'_'+r.dayofweek;(tGroups[tk]=tGroups[tk]||[]).push(r.sortorder)}
+    if(coreName(r.subjectname)&&mins(r.starttime)>=720)pen+=currentSectionOrder==1?12:8;
+   });
+   Object.values(groups).forEach(g=>{
+    let job=jobs.find(j=>j.a.streamid==g[0].streamid&&j.a.subjectid==g[0].subjectid);
+    let periods=g.map(r=>r.sortorder);
+    let dup=periods.length-new Set(periods).size;
+    pen+=g[0].levelid==1?-dup*2:dup*((job&&job.rule.nosameperiodtwice)?12:4);
+    if(job&&job.lessons<=3){let ds=[...new Set(g.map(r=>r.dayofweek))].sort();
+     for(let i=1;i<ds.length;i++)if(ds[i]-ds[i-1]==1)pen+=5;}
+    if(job&&!job.doubles){let byDay={};g.forEach(r=>{(byDay[r.dayofweek]=byDay[r.dayofweek]||[]).push(r.sortorder)});
+     Object.values(byDay).forEach(a=>{a.sort((x,y)=>x-y);for(let i=1;i<a.length;i++)if(a[i]-a[i-1]==1)pen+=8});}
+    if(job&&job.rule.preferredperiod)pen+=g.filter(r=>r.lessonno!=job.rule.preferredperiod).length*3;
+   });
+   Object.values(tGroups).forEach(a=>{a=[...new Set(a)].sort((x,y)=>x-y);
+    if(a.length)pen+=(a[a.length-1]-a[0]+1-a.length)*3;
+    let run=1;for(let i=1;i<a.length;i++){run=a[i]-a[i-1]==1?run+1:1;if(run>3)pen+=5}});
+   return pen;
+  }
+  let nodes=0;
+  function solve(done){
+   if(done>=units.length)return true;
+   if(++nodes>12000||Date.now()>deadline+2000)return false;
+   let best=null,bestOpts=null;
+   for(let u of units){if(u.done)continue;
+    let opts=optionsFor(u);
+    if(!opts.length)return false;
+    if(!bestOpts||opts.length<bestOpts.length){best=u;bestOpts=opts;if(opts.length==1)break}
+   }
+   let j=best.j;
+   for(let chosen of bestOpts){
+    let rowLen=rows.length,tLen=teacherBusy.length;
+    best.done=true;perDay[chosen.dk]=(perDay[chosen.dk]||0)+best.size;
+    chosen.ps.forEach(pp=>{
+     classBusy[j.a.gradeid+'_'+j.a.streamid+'_'+chosen.day+'_'+pp.periodid]=true;
+     teacherBusy.push({teacherid:j.a.teacherid,day:chosen.day,starttime:pp.starttime,endtime:pp.endtime});
+     rows.push(makeRow(yearId,termId,j.levelid,j.a.gradeid,j.a.streamid,chosen.day,dayNames[chosen.day],pp,j.a.subjectid,subjectById[j.a.subjectid],j.a.teacherid,teacherById[j.a.teacherid]));
+    });
+    if(solve(done+1))return true;
+    chosen.ps.forEach(pp=>delete classBusy[j.a.gradeid+'_'+j.a.streamid+'_'+chosen.day+'_'+pp.periodid]);
+    rows.length=rowLen;teacherBusy.length=tLen;perDay[chosen.dk]-=best.size;best.done=false;
+   }
+   return false;
+  }
+  if(ok&&!solve(0))ok=false;
+  if(ok){let sc=scoreRows(rows);if(sc<bestScore){bestScore=sc;bestPlaced=rows.slice()}}
  }
- if(!placed){$('genStatus').textContent='Could not place all lessons. Generate again. Try at least 20 times before changing rules.';alert('Could not place all lessons.\n\nGenerate again. Try at least 20 times before changing rules, allocations or fixed activity days.');return}
+ placed=bestPlaced;
+ if(!placed){$('genStatus').textContent='Solver could not place all lessons.';
+  alert('Solver could not place all lessons.\n\nCheck teacher overload, doubles, max per day and fixed rules.');return}
  let classes=currentSectionOrder==3?seniorStreams.map(s=>({a:{gradeid:s.gradeid,streamid:s.streamid},levelid:4}))
   :[...new Map(jobs.map(j=>[j.a.gradeid+'_'+j.a.streamid,j])).values()];
  classes.forEach(j=>{days.forEach(day=>{
@@ -493,8 +570,8 @@ for(let pp of ps){
  for(let i=0;i<placed.length;i+=200){
   let ins=await db.from('timetablereport').insert(placed.slice(i,i+200));
   if(ins.error){$('genStatus').textContent='';alert('Save: '+ins.error.message);return}}
- $('genStatus').textContent='Timetable Generated Successfully';alert('Timetable Generated Successfully');
-}
+ $('genStatus').textContent='Timetable Generated. Penalty score: '+bestScore+' (lower is better)';
+ alert('Timetable Generated Successfully\nPenalty score: '+bestScore+' (lower is better)');}
 function makeRow(yearId,termId,levelid,gradeid,streamid,day,dayname,p,subjectid,subject,teacherid,teacher){
  return{schoolid:mySchoolId(),section:mySection(),academicyearid:yearId,termid:termId,levelid,gradeid,streamid,dayofweek:day,dayname,
  sortorder:p.sortorder,periodid:p.periodid,periodlabel:p.periodlabel,periodtype:p.periodtype,lessonno:p.periodnumber,
@@ -603,5 +680,6 @@ async function printReport(type){
 }
 loadLevels();
 </script></body></html>
+
 
 
