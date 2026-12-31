@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Banati - Subject Allocation</title>
@@ -140,7 +140,7 @@ function loadStreams(){
 }
 function refreshPathway(){let p=stream()&&pathways.find(x=>x.pathwayid==stream().pathwayid);$('pathway').value=p?p.pathwayname:''}
 async function loadAllocs(){
- let r=await db.from('subjectteachers').select('*').eq('isactive',true).eq('isdeleted',false);
+ let r=await db.from('subjectteachers').select('*').eq('schoolid',mySchoolId()).eq('isactive',true).eq('isdeleted',false);
  if(r.error){alert(r.error.message);return}
  let teacherIds=teachers.map(x=>x.teacherid),gradeIds=grades.map(x=>x.gradeid);
  allocs=(r.data||[]).filter(a=>teacherIds.includes(a.teacherid)&&gradeIds.includes(a.gradeid));
@@ -196,7 +196,7 @@ function renderAllocs(){
  if(allocPage>=pages)allocPage=pages-1;if(allocPage<0)allocPage=0;
  let pageRows=rows.slice(allocPage*15,allocPage*15+15);
  $('allocated').innerHTML=pageRows.map(a=>`<tr><td><input type="checkbox" class="sel" value="${a.subjectteacherid}" style="width:auto" ${canEdit()?'':'disabled'} onchange="checkRemove()"></td>
- <td>${nameOf(teachers,'teacherid',a.teacherid,'teachername')}</td><td>${nameOf(subjects,'subjectid',a.subjectid,'subjectname')}</td>
+<td>${nameOf(teachers,'teacherid',a.teacherid,'teachername')}</td><td>${nameOf(subjects,'subjectid',a.subjectid,'subjectname')}</td>
  <td>${nameOf(grades,'gradeid',a.gradeid,'gradename')}</td><td>${nameOf(streams,'streamid',a.streamid,'streamname')}</td></tr>`).join('');
  $('pageInfo').textContent='Page '+(allocPage+1)+' of '+pages+' ('+rows.length+' allocations)';
  $('btnPrev').disabled=allocPage==0;$('btnNext').disabled=allocPage>=pages-1;
@@ -321,7 +321,7 @@ async function allocate(){
  let btn=$('btnAllocate');btn.disabled=true;btn.textContent='CHECKING, PLEASE WAIT...';
  try{
   let fresh=await db.from('subjectteachers').select('subjectteacherid')
-   .eq('subjectid',val('subject')).eq('gradeid',val('grade')).eq('streamid',val('stream'))
+   .eq('schoolid',mySchoolId()).eq('subjectid',val('subject')).eq('gradeid',val('grade')).eq('streamid',val('stream'))
    .eq('academicyearid',val('year')).eq('termid',val('term'))
    .eq('isactive',true).eq('isdeleted',false).limit(1);
   if(fresh.error){alert(fresh.error.message);return}
@@ -347,7 +347,7 @@ async function allocate(){
    return;
   }
   btn.textContent='ALLOCATING, PLEASE WAIT...';
-  let r=await db.from('subjectteachers').insert({teacherid:val('teacher'),subjectid:val('subject'),
+  let r=await db.from('subjectteachers').insert({schoolid:mySchoolId(),teacherid:val('teacher'),subjectid:val('subject'),
    gradeid:val('grade'),streamid:val('stream'),academicyearid:val('year'),termid:val('term'),
    pathwayid:stream().pathwayid||null,isactive:true,isdeleted:false}).select();
   if(r.error){
@@ -423,3 +423,4 @@ $('subject').onchange=()=>{$('lessons').value=val('subject')?lessonsOf(val('subj
 $('showAll').onchange=()=>{allocPage=0;renderAllocs()};
 loadBase();
 </script></body></html>
+
