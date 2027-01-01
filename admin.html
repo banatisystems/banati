@@ -199,26 +199,39 @@ async function updateSchool(id,fields,success){
 }
 function findSchool(id){return schools.find(s=>s.schoolid==id)}
 function sectionForLevel(l){return l==1||l==2?1:l==3?2:l==4?3:null}
-async function seedTable(table,idField,schoolId){
- let ex=await db.from(table).select(idField,{count:'exact',head:true}).eq('schoolid',schoolId);
+function levelsForSection(s){return s==1?[1,2]:s==2?[3]:s==3?[4]:[]}
+async function seedTable(table,idField,schoolId,levels){
+ let exQ=db.from(table).select(idField,{count:'exact',head:true}).eq('schoolid',schoolId);
+ if(levels)exQ=exQ.in('levelid',levels);
+ let ex=await exQ;
  if(ex.error)throw new Error(table+': '+ex.error.message);
  if(ex.count>0)return table+': already has '+ex.count;
- let tpl=await db.from(table).select('*').eq('schoolid',TEMPLATE_SCHOOL_ID);
+ let tplQ=db.from(table).select('*').eq('schoolid',TEMPLATE_SCHOOL_ID);
+ if(levels)tplQ=tplQ.in('levelid',levels);
+ let tpl=await tplQ;
  if(tpl.error)throw new Error(table+': '+tpl.error.message);
  let rows=(tpl.data||[]).map(r=>{let x={...r};delete x[idField];delete x.createdat;delete x.updatedat;
  x.schoolid=schoolId;x.section=sectionForLevel(+x.levelid);return x});
+ if(!rows.length)return table+': copied 0, no template rows for this level';
  let ins=await db.from(table).insert(rows);
  if(ins.error)throw new Error(table+': '+ins.error.message);
  return table+': copied '+rows.length;
 }
 async function seedAll(id){
+ let h=await db.from('headsofinstitutions').select('section')
+   .eq('schoolid',id).eq('isactive',true);
+ if(h.error)throw new Error('headsofinstitutions: '+h.error.message);
+ let sections=[...new Set((h.data||[]).map(x=>+x.section))];
+ if(!sections.length)throw new Error('No active head found, cannot know school level');
+ let levels=[...new Set(sections.flatMap(levelsForSection))];
  let r=[];
- r.push(await seedTable('periods','periodid',id));
- r.push(await seedTable('subjectlessons','subjectlessonid',id));
- r.push(await seedTable('subjectlessonsjunior','subjectlessonid',id));
- r.push(await seedTable('seniorrules','seniorruleid',id));
+ r.push(await seedTable('periods','periodid',id,levels));
+ if(sections.includes(1))r.push(await seedTable('subjectlessons','subjectlessonid',id,[1,2]));
+ if(sections.includes(2))r.push(await seedTable('subjectlessonsjunior','subjectlessonid',id,[3]));
+ if(sections.includes(3))r.push(await seedTable('seniorrules','seniorruleid',id,[4]));
  return r;
 }
+
 async function seedSchool(id){
  let s=findSchool(id);
  if(id==TEMPLATE_SCHOOL_ID)return alert('Template school.');
