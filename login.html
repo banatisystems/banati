@@ -16,13 +16,10 @@ label{font-weight:bold;color:#102a4c;font-size:14px;display:block;margin:14px 0 
 input{width:100%;padding:13px;border:1px solid #d7e2f0;border-radius:11px}
 button{width:100%;border:0;padding:14px;border-radius:11px;font-weight:bold;cursor:pointer;margin-top:14px}
 button:disabled{opacity:.55;cursor:not-allowed}
-.login{background:#1677ff;color:white}
-.admin{background:#08265c;color:white}
-.create{background:#22c55e;color:white}
-.forgot{background:#eef2f7;color:#17233b}
+.login{background:#1677ff;color:white}.admin{background:#08265c;color:white}
+.create{background:#22c55e;color:white}.forgot{background:#eef2f7;color:#17233b}
 .msg{padding:13px 15px;border-radius:11px;margin-bottom:14px;display:none;font-weight:bold;white-space:pre-line}
-.ok{display:block;background:#dcfce7;color:#166534}
-.err{display:block;background:#fee2e2;color:#991b1b}
+.ok{display:block;background:#dcfce7;color:#166534}.err{display:block;background:#fee2e2;color:#991b1b}
 .note{color:#667085;font-size:13px;line-height:1.5;margin-top:16px;text-align:center}
 </style></head><body>
 <div class="card">
@@ -36,11 +33,7 @@ button:disabled{opacity:.55;cursor:not-allowed}
 <button class="admin" id="btnAdmin" onclick="loginAs('administrator')">LOGIN AS ADMINISTRATOR</button>
 <button class="create" id="btnCreate" onclick="createAccount()">CREATE ACCOUNT (First Time)</button>
 <button class="forgot" id="btnForgot" onclick="forgotPassword()">Forgot Password</button>
-
-<p style="text-align:center;margin-top:18px;font-weight:bold">
-  New school? <a href="registerschool.html">Register your school</a>
-</p>
-
+<p style="text-align:center;margin-top:18px;font-weight:bold">New school? <a href="registerschool.html">Register your school</a></p>
 <p class="note">First time? Your Head of Institution must approve your email first, then click CREATE ACCOUNT to set your own password.</p>
 </div>
 <script>
@@ -63,66 +56,59 @@ async function getSchool(schoolid){
  let{data,error}=await db.from('schools').select('*').eq('schoolid',schoolid).single();
  if(error)throw error;
  if(!data.isactive)throw new Error('This school is inactive.');
- if(data.status==='Rejected')
-  throw new Error('This school registration was rejected. Contact Banati support.');
+ if(data.status==='Rejected')throw new Error('This school registration was rejected. Contact Banati support.');
  if(data.isapproved&&data.subscriptionstatus!=='Active'&&data.subscriptionstatus!=='Trial')
   throw new Error('Subscription is '+data.subscriptionstatus+'. Contact Banati support.');
  if(data.isapproved&&data.subscriptionstatus==='Trial'&&data.trialenddate&&new Date(data.trialenddate)<new Date())
   throw new Error('Trial has ended. Contact Banati support to activate.');
  return data;}
-function schoolFields(school){return{
- schoolname:school.schoolname,motto:school.motto,logourl:school.logourl,
- schooltype:school.schooltype,subscriptionstatus:school.subscriptionstatus,
- isapproved:school.isapproved,status:school.status};}
+function schoolFields(school){return{schoolname:school.schoolname,motto:school.motto,logourl:school.logourl,schooltype:school.schooltype,subscriptionstatus:school.subscriptionstatus,isapproved:school.isapproved,status:school.status};}
 async function findAdministrator(email){
- let{data,error}=await db.from('headsofinstitutions').select('*')
-  .ilike('loginemail',email).eq('isactive',true).eq('canlogin',true).limit(1);
+ let{data,error}=await db.from('headsofinstitutions').select('*').ilike('loginemail',email).eq('isactive',true).eq('canlogin',true).limit(1);
  if(error)throw error;
  if(!data||!data.length)return null;
  let a=data[0],school=await getSchool(a.schoolid);
- return{type:'administrator',id:a.headid,teacherid:a.teacherid,
-  name:a.headname,role:a.role,title:a.title,
-  section:a.section,sectionName:sectionNames[a.section]||'',
-  email:a.loginemail,schoolid:a.schoolid,...schoolFields(school)};}
+ return{type:'administrator',id:a.headid,teacherid:a.teacherid,name:a.headname,role:a.role,title:a.title,section:a.section,sectionName:sectionNames[a.section]||'',email:a.loginemail,schoolid:a.schoolid,...schoolFields(school)};}
 async function findTeacher(email){
- let{data,error}=await db.from('teachers').select('*')
-  .ilike('loginemail',email).eq('isdeleted',false).eq('canlogin',true).limit(1);
+ let{data,error}=await db.from('teachers').select('*').ilike('loginemail',email).eq('isdeleted',false).eq('canlogin',true).limit(1);
  if(error)throw error;
  if(!data||!data.length)return null;
  let t=data[0],school=await getSchool(t.schoolid);
- return{type:'teacher',id:t.teacherid,teacherid:t.teacherid,
-  name:t.teachername,role:'Teacher',title:'Teacher',
-  section:t.section,sectionName:sectionNames[t.section]||'',
-  email:t.loginemail,schoolid:t.schoolid,...schoolFields(school)};}
-async function findAnyApproved(email){
- return await findAdministrator(email)||await findTeacher(email);}
+ return{type:'teacher',id:t.teacherid,teacherid:t.teacherid,name:t.teachername,role:'Teacher',title:'Teacher',section:t.section,sectionName:sectionNames[t.section]||'',email:t.loginemail,schoolid:t.schoolid,...schoolFields(school)};}
+async function findAnyApproved(email){return await findAdministrator(email)||await findTeacher(email);}
+async function ensureHeadTeacherNumber1(user,authUser){
+ if(user.type!=='administrator'||user.teacherid)return user;
+ let{data:t}=await db.from('teachers').select('*').eq('schoolid',user.schoolid).ilike('loginemail',user.email).limit(1);
+ let teacher=t&&t[0];
+ if(!teacher){
+  let ins=await db.from('teachers').insert([{schoolid:user.schoolid,teachername:user.name,loginemail:user.email,email:user.email,canlogin:true,isdeleted:false,section:user.section,teachernumber:1,authuserid:authUser?authUser.id:null}]).select('teacherid').single();
+  if(ins.error)throw ins.error;
+  teacher=ins.data;
+ }
+ await db.from('headsofinstitutions').update({teacherid:teacher.teacherid}).eq('headid',user.id);
+ user.teacherid=teacher.teacherid;
+ return user;}
 async function saveSession(user,authUser){
+ user=await ensureHeadTeacherNumber1(user,authUser);
  localStorage.setItem('banatiUser',JSON.stringify({...user,authuserid:authUser?authUser.id:null}));
- localStorage.setItem('banatiSchool',JSON.stringify({
-  schoolid:user.schoolid,schoolname:user.schoolname,motto:user.motto,
-  logourl:user.logourl,schooltype:user.schooltype,
-  subscriptionstatus:user.subscriptionstatus,
-  isapproved:user.isapproved,status:user.status}));
+ localStorage.setItem('banatiSchool',JSON.stringify({schoolid:user.schoolid,schoolname:user.schoolname,motto:user.motto,logourl:user.logourl,schooltype:user.schooltype,subscriptionstatus:user.subscriptionstatus,isapproved:user.isapproved,status:user.status}));
  localStorage.setItem('schoolid',user.schoolid);
  if(authUser){
-  if(user.type==='administrator')
-   await db.from('headsofinstitutions').update({authuserid:authUser.id}).eq('headid',user.id);
-  else
-   await db.from('teachers').update({authuserid:authUser.id}).eq('teacherid',user.id);}}
-
+  if(user.type==='administrator')await db.from('headsofinstitutions').update({authuserid:authUser.id}).eq('headid',user.id);
+  else await db.from('teachers').update({authuserid:authUser.id}).eq('teacherid',user.id);}}
 async function loginAs(type){
  let v=getEmailPassword();if(!v)return;
  let btnId=type==='administrator'?'btnAdmin':'btnTeacher';
  busy(btnId,'Logging in, please wait...');
  try{
-  let approved=type==='administrator'
-   ?await findAdministrator(v.email)
-   :await findTeacher(v.email);
-  if(!approved)throw new Error(type==='administrator'
-   ?'Administrator login blocked.\nThis email is not approved as Administrator, is inactive, or Can Login is unticked in Administrators form.\nIf you are a teacher, click LOGIN AS TEACHER.'
-   :'Teacher login blocked.\nThis email is not approved as Teacher, or Can Login is unticked in Teachers form.\nIf you are an administrator, click LOGIN AS ADMINISTRATOR.');
   let{data,error}=await db.auth.signInWithPassword({email:v.email,password:v.password});
   if(error)throw error;
+  let approved=type==='administrator'?await findAdministrator(v.email):await findTeacher(v.email);
+  if(!approved){
+   await db.auth.signOut();
+   throw new Error(type==='administrator'
+    ?'Administrator login blocked.\nThis email is not approved as Administrator, is inactive, or Can Login is unticked in Administrators form.\nIf you are a teacher, click LOGIN AS TEACHER.'
+    :'Teacher login blocked.\nThis email is not approved as Teacher, or Can Login is unticked in Teachers form.\nIf you are an administrator, click LOGIN AS ADMINISTRATOR.');}
   await saveSession(approved,data.user);
   showMsg('Welcome '+approved.name+' - '+approved.role+' - '+approved.sectionName+'\n'+approved.schoolname);
   setTimeout(()=>location.href='dashboard.html',900);
@@ -132,15 +118,16 @@ async function createAccount(){
  let v=getEmailPassword();if(!v)return;
  busy('btnCreate','Creating account, please wait...');
  try{
-  let approved=await findAnyApproved(v.email);
-  if(!approved)throw new Error('This email is not approved.\nAsk your Head of Institution to add your Login Email and tick Can Login first.');
   let{data,error}=await db.auth.signUp({email:v.email,password:v.password});
   if(error)throw error;
   if(data.user&&data.user.identities&&data.user.identities.length===0)
    throw new Error('Account already exists.\nClick LOGIN AS TEACHER or LOGIN AS ADMINISTRATOR.');
   if(data.user&&!data.session){
-   showMsg('Account created for '+approved.name+'.\nCheck your email to confirm, then click LOGIN AS TEACHER or LOGIN AS ADMINISTRATOR.');
+   showMsg('Account created.\nCheck your email to confirm, then click LOGIN AS TEACHER or LOGIN AS ADMINISTRATOR.');
    return;}
+  let approved=await findAnyApproved(v.email);
+  if(!approved){await db.auth.signOut();throw new Error('This email is not approved.\nAsk your Head of Institution to add your Login Email and tick Can Login first.');}
+  await saveSession(approved,data.user);
   showMsg('Account created for '+approved.name+'.\nNow click LOGIN AS TEACHER or LOGIN AS ADMINISTRATOR to enter.');
  }catch(e){showMsg(e.message||'Create account failed.',false);}
  finally{unbusy('btnCreate');}}
@@ -149,33 +136,22 @@ async function forgotPassword(){
  if(!email)return showMsg('Enter your email first',false);
  busy('btnForgot','Sending, please wait...');
  try{
-  let{error}=await db.auth.resetPasswordForEmail(email,{
-   redirectTo:location.origin+location.pathname.replace('login.html','reset-password.html')});
+  let{error}=await db.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname.replace('login.html','reset-password.html')});
   if(error)throw error;
   showMsg('Password reset email sent to '+email);
  }catch(e){showMsg(e.message||'Failed to send reset email.',false);}
  finally{unbusy('btnForgot');}}
-$('password').addEventListener('keydown',e=>{
- if(e.key==='Enter')showMsg('Choose LOGIN AS TEACHER or LOGIN AS ADMINISTRATOR.',false);});
+$('password').addEventListener('keydown',e=>{if(e.key==='Enter')showMsg('Choose LOGIN AS TEACHER or LOGIN AS ADMINISTRATOR.',false);});
 </script>
 <script>
-if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js");
-}
+if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js");}
 let deferredPrompt;
-window.addEventListener("beforeinstallprompt", e => {
-  e.preventDefault();
-  deferredPrompt = e;
-  const btn = document.createElement("button");
-  btn.textContent = "Install Banati App";
-  btn.style.cssText = "position:fixed;bottom:20px;left:50%;transform:translateX(-50%);width:auto;background:#08265c;color:#fff;border:none;padding:14px 22px;border-radius:30px;font-size:16px;font-weight:bold;cursor:pointer;z-index:9999;box-shadow:0 4px 14px rgba(0,0,0,.3)";
-  btn.onclick = async () => {
-    btn.remove();
-    deferredPrompt.prompt();
-    await deferredPrompt.userChoice;
-    deferredPrompt = null;
-  };
-  document.body.appendChild(btn);
-});
+window.addEventListener("beforeinstallprompt",e=>{
+ e.preventDefault();deferredPrompt=e;
+ const btn=document.createElement("button");
+ btn.textContent="Install Banati App";
+ btn.style.cssText="position:fixed;bottom:20px;left:50%;transform:translateX(-50%);width:auto;background:#08265c;color:#fff;border:none;padding:14px 22px;border-radius:30px;font-size:16px;font-weight:bold;cursor:pointer;z-index:9999;box-shadow:0 4px 14px rgba(0,0,0,.3)";
+ btn.onclick=async()=>{btn.remove();deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;};
+ document.body.appendChild(btn);});
 </script>
 </body></html>
