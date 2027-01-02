@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Banati - School Administrators</title>
@@ -26,74 +26,46 @@ button:disabled{opacity:.55}.save{background:#22c55e;color:white}.edit{backgroun
 #signaturePreview{max-width:280px;max-height:130px;display:none;margin-top:10px;background:white;border:1px solid #d7e2f0;border-radius:10px;padding:8px}
 .headItem{padding:13px;border:1px solid #edf2f7;border-radius:12px;margin-bottom:9px;cursor:pointer;background:#f8fafc}
 .headItem:hover{background:#eef6ff}.headItem.active{background:#dbeafe;border-color:#1677ff}
-.headItem.inactive{opacity:.65}.headItem b{color:#08265c}
-.headItem small{display:block;color:#667085;margin-top:3px}
+.headItem.inactive{opacity:.65}.headItem b{color:#08265c}.headItem small{display:block;color:#667085;margin-top:3px}
 .empty{color:#667085;padding:14px;border:1px dashed #d7e2f0;border-radius:12px}
 .schoolCard{background:linear-gradient(135deg,#08265c,#0b3b82);color:#fff;border-radius:16px;padding:18px 22px;margin-bottom:16px;display:flex;align-items:center;gap:18px}
 .schoolCard img{width:72px;height:72px;object-fit:contain;background:#fff;border-radius:12px;padding:5px;display:none}
 .schoolInfo{flex:1}.schoolCard h2{margin:0;font-size:26px}.motto{color:#bfdbfe;font-style:italic;margin-top:4px}
 .schoolMeta{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .schoolMeta span{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.22);padding:6px 11px;border-radius:20px;font-size:13px;font-weight:bold}
-#actingPanel{display:none;margin-top:22px;border-top:2px solid #dbeafe;padding-top:16px}
-#actingStatus{padding:12px;border:1px dashed #93c5fd;border-radius:10px;background:#eff6ff;margin-bottom:14px}
+#actingPanel,#dosPanel{display:none;margin-top:22px;border-top:2px solid #dbeafe;padding-top:16px}
+#actingStatus,#dosStatus{padding:12px;border:1px dashed #93c5fd;border-radius:10px;background:#eff6ff;margin-bottom:14px}
 @media(max-width:900px){.layout{grid-template-columns:1fr}.schoolCard{flex-direction:column;text-align:center}.schoolMeta{justify-content:center}}
 </style></head><body>
-<div class="header"><h1>👥 School Administrators</h1>
-<p>Heads, deputies, Director of Studies and other administrators by section</p></div>
+<div class="header"><h1>👥 School Administrators</h1><p>Heads, deputies, Director of Studies and other administrators by section</p></div>
 <div class="wrap">
-<div class="schoolCard"><img id="schoolLogo" alt="School Logo">
-<div class="schoolInfo"><h2 id="schoolName">School</h2><div class="motto" id="schoolMotto"></div>
-<div class="schoolMeta"><span id="schoolType" style="display:none"></span><span id="schoolEmail" style="display:none"></span><span id="schoolSubscription" style="display:none"></span><span id="schoolSection" style="display:none"></span></div>
-</div></div>
-<div class="msg" id="msg"></div>
-<div class="layout">
-<div class="card">
+<div class="schoolCard"><img id="schoolLogo" alt="School Logo"><div class="schoolInfo"><h2 id="schoolName">School</h2><div class="motto" id="schoolMotto"></div>
+<div class="schoolMeta"><span id="schoolType" style="display:none"></span><span id="schoolEmail" style="display:none"></span><span id="schoolSubscription" style="display:none"></span><span id="schoolSection" style="display:none"></span></div></div></div>
+<div class="msg" id="msg"></div><div class="layout"><div class="card">
 <div class="field"><label>Section</label><select id="section" disabled></select></div>
-<div class="field"><label>Role</label><select id="role">
-<option value="">Select role</option><option>Super Admin</option><option>Head of Institution</option>
-<option>Chief Principal</option><option>Principal</option><option>Senior Headteacher</option><option>Headteacher</option>
-<option>Deputy Principal Academics</option><option>Deputy Principal Administration</option>
-<option>Deputy Headteacher</option><option>Director of Studies</option><option>Deputy Director of Studies</option>
-<option>Senior Master</option><option>Senior Teacher</option><option>Head of Department</option>
-</select></div>
-<div class="field"><label>Select Administrator (Teacher)</label>
-<select id="teacher" onchange="teacherChanged()" disabled><option value="">Loading teachers...</option></select></div>
-<div class="field"><label>Title</label><select id="title">
-<option value="">Select title</option><option>Chief Principal</option><option>Principal</option>
-<option>Senior Headteacher</option><option>Headteacher</option><option>Head of Institution</option>
-<option>Deputy Principal</option><option>Deputy Headteacher</option><option>Director of Studies</option>
-<option>Deputy Director of Studies</option><option>Senior Master</option><option>Senior Teacher</option>
-<option>Head of Department</option></select></div>
+<div class="field"><label>Role</label><select id="role"><option value="">Select role</option><option>Super Admin</option><option>Head of Institution</option><option>Chief Principal</option><option>Principal</option><option>Senior Headteacher</option><option>Headteacher</option><option>Deputy Principal Academics</option><option>Deputy Principal Administration</option><option>Deputy Headteacher</option><option>Director of Studies</option><option>Deputy Director of Studies</option><option>Senior Master</option><option>Senior Teacher</option><option>Head of Department</option></select></div>
+<div class="field"><label>Select Administrator (Teacher)</label><select id="teacher" onchange="teacherChanged()" disabled><option value="">Loading teachers...</option></select></div>
+<div class="field"><label>Title</label><select id="title"><option value="">Select title</option><option>Chief Principal</option><option>Principal</option><option>Senior Headteacher</option><option>Headteacher</option><option>Head of Institution</option><option>Deputy Principal</option><option>Deputy Headteacher</option><option>Director of Studies</option><option>Deputy Director of Studies</option><option>Senior Master</option><option>Senior Teacher</option><option>Head of Department</option></select></div>
 <div class="field"><label>Name (auto-filled)</label><input id="headName" placeholder="Select teacher above" readonly></div>
 <div class="field"><label>Phone (auto-filled)</label><input id="phone" placeholder="Auto-filled" readonly></div>
 <div class="field"><label>TSC No (auto-filled)</label><input id="tscNo" type="number" placeholder="Auto-filled" readonly></div>
 <div class="field"><label>Login Email</label><input id="loginEmail" type="email" placeholder="Email used for login"></div>
 <div class="field"><label>Date Appointed</label><input id="dateAppointed" type="date"></div>
 <div class="field"><label>Date Left</label><input id="dateLeft" type="date" disabled></div>
-<div class="field"><label>Signature</label>
-<input type="file" id="signatureFile" accept="image/*" onchange="previewSignature()">
-<input id="signaturePath" placeholder="Signature path will appear here" style="margin-top:10px" readonly>
-<img id="signaturePreview" alt="Signature preview"></div>
-<div class="checks">
-<label><input type="checkbox" id="isActive" checked onchange="refreshDateLeft()"> IsActive</label>
-<label><input type="checkbox" id="canLogin"> Can Login</label></div>
-<div class="buttons">
-<button class="save" id="btnSave" onclick="saveAdmin()">SAVE</button>
-<button class="edit" id="btnEdit" onclick="editAdmin()" disabled>EDIT</button>
-<button class="update" id="btnUpdate" onclick="updateAdmin()" disabled>UPDATE</button>
-<button class="clear" onclick="clearForm()">New / Clear</button>
-<button class="exit" onclick="location.href='dashboard.html'">EXIT</button>
-</div>
-<div id="actingPanel">
-<h3>Delegate Acting Head</h3>
-<div id="actingStatus">Select a Deputy to delegate.</div>
+<div class="field"><label>Signature</label><input type="file" id="signatureFile" accept="image/*" onchange="previewSignature()"><input id="signaturePath" placeholder="Signature path will appear here" style="margin-top:10px" readonly><img id="signaturePreview" alt="Signature preview"></div>
+<div class="checks"><label><input type="checkbox" id="isActive" checked onchange="refreshDateLeft()"> IsActive</label><label><input type="checkbox" id="canLogin"> Can Login</label></div>
+<div class="buttons"><button class="save" id="btnSave" onclick="saveAdmin()">SAVE</button><button class="edit" id="btnEdit" onclick="editAdmin()" disabled>EDIT</button><button class="update" id="btnUpdate" onclick="updateAdmin()" disabled>UPDATE</button><button class="clear" onclick="clearForm()">New / Clear</button><button class="exit" onclick="location.href='dashboard.html'">EXIT</button></div>
+<div id="actingPanel"><h3>Delegate Acting Head</h3><div id="actingStatus">Select a Deputy to delegate.</div>
 <div class="field"><label>Acting Start Date</label><input id="actingStart" type="date"></div>
 <div class="field"><label>Acting End Date</label><input id="actingEnd" type="date"></div>
 <div class="field"><label>Reason</label><input id="actingReason" placeholder="e.g. Headteacher attending meeting"></div>
-<div class="buttons">
-<button class="save" id="btnDelegate" onclick="delegateActing()">DELEGATE ACTING</button>
-<button class="update" id="btnEndActing" onclick="endActing()" style="display:none">CANCEL / END ACTING</button>
-</div></div>
+<div class="buttons"><button class="save" id="btnDelegate" onclick="delegateActing()">DELEGATE ACTING</button><button class="update" id="btnEndActing" onclick="endActing()" style="display:none">CANCEL / END ACTING</button></div></div>
+<div id="dosPanel"><h3>Delegate Acting Director of Studies</h3><div id="dosStatus">Select any teacher to act as Director of Studies.</div>
+<div class="field"><label>Select Teacher (Acting DOS)</label><select id="dosTeacher"></select></div>
+<div class="field"><label>Acting Start Date</label><input id="dosStart" type="date"></div>
+<div class="field"><label>Acting End Date</label><input id="dosEnd" type="date"></div>
+<div class="field"><label>Reason</label><input id="dosReason" placeholder="e.g. DOS on leave"></div>
+<div class="buttons"><button class="save" id="btnDelegateDOS" onclick="delegateDOS()">DELEGATE ACTING DOS</button><button class="update" id="btnEndDOS" onclick="endDOS()" style="display:none">CANCEL / END ACTING DOS</button></div></div>
 </div>
 <div class="card"><h3>Administrators</h3>
 <div class="field"><input id="search" placeholder="Search name or role..." oninput="renderList()"></div>
@@ -101,7 +73,6 @@ button:disabled{opacity:.55}.save{background:#22c55e;color:white}.edit{backgroun
 <div id="list"><div class="empty">Loading, please wait...</div></div>
 <button class="clear" id="btnRefresh" style="width:100%;margin-top:8px" onclick="loadAdmins()">Refresh List</button>
 </div></div></div>
-
 <script>
 const SUPABASE_URL="https://qtzmstwfvmglttnlxolu.supabase.co";
 const SUPABASE_ANON_KEY="sb_publishable_0tyt37Aj_woa9DlFNkB6YA_-l74ZuJI";
@@ -112,273 +83,54 @@ const sectionShort={1:'Primary',2:'Junior',3:'Senior'};
 const signatureRoles=['Head of Institution','Chief Principal','Principal','Senior Headteacher','Headteacher'];
 const headRoles=['Super Admin','Head of Institution','Chief Principal','Principal','Senior Headteacher','Headteacher'];
 const deputyRoles=['Deputy Principal Academics','Deputy Principal Administration','Deputy Headteacher'];
-let currentUser=null,currentSchool=null,currentActing=null,isActing=false;
+let currentUser=null,currentSchool=null,currentActing=null,currentActingDOS=null,isActing=false;
 try{currentUser=JSON.parse(localStorage.getItem('banatiUser')||'null')}catch(e){}
 try{currentSchool=JSON.parse(localStorage.getItem('banatiSchool')||'null')}catch(e){}
 function mySchoolId(){return currentUser.schoolid}
 function mySection(){return +currentUser.section}
 function myRole(){return currentUser.role||currentUser.title||''}
+function myHeadId(){return currentUser.id||currentUser.headid||null}
 function isHead(){return headRoles.includes(myRole())||isActing}
+function canDelegateDOS(){return isHead()||deputyRoles.includes(myRole())}
 function actingTitle(){return mySection()===3?'Principal':'Headteacher'}
 function showTag(id,text){let e=$(id);if(text){e.textContent=text;e.style.display='inline-block'}else e.style.display='none'}
-function displaySchool(s){if(!s)return;$('schoolName').textContent=s.schoolname||'School';$('schoolMotto').textContent=s.motto||'';
- showTag('schoolType',s.schooltype);showTag('schoolEmail',s.email?'✉️ '+s.email:'');
- showTag('schoolSubscription',s.subscriptionstatus?'Subscription: '+s.subscriptionstatus:'');
- showTag('schoolSection',sectionShort[mySection()]+' Section');
- if(s.logourl){$('schoolLogo').src=s.logourl;$('schoolLogo').style.display='block'}}
-function loadSchool(){displaySchool(currentSchool);
- db.from('schools').select('*').eq('schoolid',mySchoolId()).single()
- .then(r=>{if(!r.error&&r.data){currentSchool=r.data;localStorage.setItem('banatiSchool',JSON.stringify(r.data));displaySchool(r.data)}});}
+function displaySchool(s){if(!s)return;$('schoolName').textContent=s.schoolname||'School';$('schoolMotto').textContent=s.motto||'';showTag('schoolType',s.schooltype);showTag('schoolEmail',s.email?'✉️ '+s.email:'');showTag('schoolSubscription',s.subscriptionstatus?'Subscription: '+s.subscriptionstatus:'');showTag('schoolSection',sectionShort[mySection()]+' Section');if(s.logourl){$('schoolLogo').src=s.logourl;$('schoolLogo').style.display='block'}}
+function loadSchool(){displaySchool(currentSchool);db.from('schools').select('*').eq('schoolid',mySchoolId()).single().then(r=>{if(!r.error&&r.data){currentSchool=r.data;localStorage.setItem('banatiSchool',JSON.stringify(r.data));displaySchool(r.data)}});}
 let headId=null,teachers=[],admins=[],editMode=false,original=null;
-function showMsg(t,ok=true){let m=$('msg');m.textContent=t;m.className='msg '+(ok?'ok':'err');
- if(ok)setTimeout(()=>m.className='msg',5000);}
+function showMsg(t,ok=true){let m=$('msg');m.textContent=t;m.className='msg '+(ok?'ok':'err');if(ok)setTimeout(()=>m.className='msg',5000);}
 function esc(v){return String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');}
 function busy(btn,text){btn.disabled=true;btn.textContent=text}
-function signatureUrl(path){if(!path)return '';if(path.startsWith('http'))return path;
- if(path.includes(':\\')||path.startsWith('C:'))return '';
- return db.storage.from('learner-photos').getPublicUrl(path).data.publicUrl;}
-function showSignature(path){let url=signatureUrl(path);
- if(url){$('signaturePreview').src=url;$('signaturePreview').style.display='block'}
- else $('signaturePreview').style.display='none';}
-async function loadTeachers(){
- let {data,error}=await db.from('teachers')
-  .select('teacherid,teachername,phonenumber,signaturepath,tscno,levelnames,loginemail')
-  .eq('schoolid',mySchoolId()).eq('section',mySection())
-  .eq('isdeleted',false).eq('isactive',true).order('teachername');
- if(error)return showMsg(error.message,false);
- teachers=data||[];fillTeachers();}
-async function loadAdmins(){
- let btn=$('btnRefresh');if(btn.disabled)return;
- busy(btn,'Loading, please wait...');
- try{
-  let q=db.from('headsofinstitutions').select('*')
-   .eq('schoolid',mySchoolId()).eq('section',mySection())
-   .order('role').order('headname');
-  if(!$('showHistory').checked)q=q.eq('isactive',true);
-  let {data,error}=await q;if(error)throw error;
-  admins=data||[];renderList();refreshActingPanel();
- }catch(e){showMsg(e.message||'Failed to load administrators.',false);}
- finally{btn.disabled=false;btn.textContent='Refresh List';}}
-async function loadActing(){
- let today=new Date().toISOString().slice(0,10);
- let {data,error}=await db.from('acting_roles').select('*')
-  .eq('schoolid',mySchoolId()).eq('section',mySection())
-  .in('status',['Delegated','Active']).order('actingid',{ascending:false}).limit(1);
- if(error){$('actingStatus').textContent='Acting table not ready: '+error.message;return}
- currentActing=(data||[])[0]||null;
- if(currentActing&&currentActing.enddate<today){
-  await db.from('acting_roles').update({status:'Expired',isactive:false,endedat:new Date().toISOString()})
-   .eq('actingid',currentActing.actingid);
-  currentActing=null;}
- isActing=!!(currentActing&&currentActing.status==='Active'&&currentActing.headid===currentUser.headid);
- renderList();refreshActingPanel();refreshButtons();}
-function renderList(){
- let q=$('search').value.trim().toLowerCase();
- let list=admins.filter(h=>!q||(h.headname||'').toLowerCase().includes(q)||(h.role||'').toLowerCase().includes(q));
- $('list').innerHTML=list.length?list.map(h=>`
- <div class="headItem ${h.headid===headId?'active':''} ${h.isactive?'':'inactive'}" onclick="selectAdmin(${h.headid})">
-  <b>${esc(h.role||h.title)} - ${esc(h.headname)} - ${sectionNames[h.section]||''}</b>
-  ${currentActing&&currentActing.headid===h.headid?`<small><b>${esc(currentActing.status)} Acting ${esc(currentActing.actingrole)} (${esc(currentActing.activationtype)}) until ${esc(currentActing.enddate)}</b></small>`:''}
-  <small>Phone: ${esc(h.phone||'-')} • TSC: ${esc(h.tscno??'-')} • ${h.isactive?'Active':'Inactive (History)'}</small>
-  <small>${h.loginemail?esc(h.loginemail):'No login email'} • ${h.canlogin?'Can login':'Cannot login'}</small>
- </div>`).join(''):'<div class="empty">No administrator found.</div>';}
-function fillTeachers(){
- $('teacher').innerHTML='<option value="">Select teacher</option>'+
-  teachers.map(t=>`<option value="${t.teacherid}">${esc(t.teachername)} - ${sectionNames[mySection()]}</option>`).join('');
- $('teacher').disabled=!isHead()||(!!headId&&!editMode);}
-async function activeRoleInSection(excludeId=null){
- let {data,error}=await db.from('headsofinstitutions').select('*')
-  .eq('schoolid',mySchoolId()).eq('isactive',true)
-  .eq('section',mySection()).eq('role',$('role').value);
- if(error)throw error;
- return (data||[]).find(h=>h.headid!==excludeId)||null;}
-function teacherChanged(){
- let t=teachers.find(x=>x.teacherid==$('teacher').value);if(!t)return;
- $('headName').value=t.teachername||'';$('phone').value=t.phonenumber||'';
- $('tscNo').value=t.tscno??'';$('signaturePath').value=t.signaturepath||'';
- if(t.loginemail&&!$('loginEmail').value)$('loginEmail').value=t.loginemail;
- $('signatureFile').value='';showSignature(t.signaturepath);}
-function previewSignature(){let file=$('signatureFile').files[0];if(!file)return;
- $('signaturePreview').src=URL.createObjectURL(file);$('signaturePreview').style.display='block';}
-function selectAdmin(id){
- let h=admins.find(x=>x.headid===id);if(!h)return;
- headId=h.headid;editMode=false;
- $('section').value=mySection();fillTeachers();
- $('role').value=h.role||'';$('teacher').value=h.teacherid||'';
- $('title').value=h.title||'';$('headName').value=h.headname||'';
- $('phone').value=h.phone||'';$('tscNo').value=h.tscno??'';
- $('loginEmail').value=h.loginemail||h.email||'';
- $('dateAppointed').value=h.dateappointed||'';$('dateLeft').value=h.dateleft||'';
- $('signaturePath').value=h.signaturepath||'';$('signatureFile').value='';
- $('isActive').checked=!!h.isactive;$('canLogin').checked=!!h.canlogin;
- showSignature(h.signaturepath);
- if(!h.isactive)showMsg('This is an old history record (Inactive).');
- refreshButtons();renderList();refreshActingPanel();}
-function refreshDateLeft(){
- let locked=!isHead()||(!!headId&&!editMode);
- $('dateLeft').disabled=locked||$('isActive').checked;
- if($('isActive').checked)$('dateLeft').value='';}
-function refreshButtons(){
- let locked=!isHead()||(!!headId&&!editMode);
- ['role','teacher','title','loginEmail','dateAppointed','signatureFile','isActive','canLogin']
-  .forEach(id=>$(id).disabled=locked);
- $('section').disabled=true;
- $('btnSave').disabled=!isHead()||!!headId;
- $('btnEdit').disabled=!isHead()||!headId;
- $('btnEdit').textContent=editMode?'CANCEL':'EDIT';
- $('btnUpdate').disabled=!isHead()||!editMode;
- refreshDateLeft();}
-function refreshActingPanel(){
- let h=admins.find(x=>x.headid===headId);
- let canDelegate=isHead()&&h&&deputyRoles.includes(h.role)&&h.isactive;
- $('actingPanel').style.display=(isHead()&&(canDelegate||currentActing))?'block':'none';
- $('btnDelegate').disabled=!canDelegate||!!currentActing;
- $('btnEndActing').style.display=currentActing?'inline-block':'none';
- $('actingStatus').textContent=currentActing?
-  currentActing.deputyname+' - '+currentActing.status+' Acting '+currentActing.actingrole+
-  ' ('+currentActing.activationtype+') until '+currentActing.enddate+'. Reason: '+currentActing.reason:
-  canDelegate?'Delegate '+h.headname+' as Acting '+actingTitle():'Select an active Deputy.';}
-async function delegateActing(){
- if(!isHead())return showMsg('Only Headteacher/Principal can delegate Acting.',false);
- let h=admins.find(x=>x.headid===headId);
- if(!h||!deputyRoles.includes(h.role))return showMsg('Select a Deputy first.',false);
- if(!$('actingStart').value||!$('actingEnd').value||!$('actingReason').value.trim())
-  return showMsg('Enter Acting Start Date, End Date and Reason.',false);
- if($('actingEnd').value<$('actingStart').value)return showMsg('End Date cannot be before Start Date.',false);
- let {error}=await db.from('acting_roles').insert({
-  schoolid:mySchoolId(),section:mySection(),headid:h.headid,teacherid:h.teacherid,
-  deputyname:h.headname,deputyrole:h.role,actingrole:actingTitle(),
-  reason:$('actingReason').value.trim(),startdate:$('actingStart').value,
-  enddate:$('actingEnd').value,isactive:false,activationtype:'Delegated',
-  delegatedbyheadid:currentUser.headid||null,
-  delegatedbyname:currentUser.name||currentUser.headname||myRole(),status:'Delegated'});
- if(error)return showMsg(error.message,false);
- showMsg('Delegated. Deputy must Accept/Activate on Dashboard.');await loadActing();}
-async function endActing(){
- if(!currentActing||!isHead())return;
- let {error}=await db.from('acting_roles')
-  .update({status:currentActing.status==='Delegated'?'Cancelled':'Ended',
-   isactive:false,endedat:new Date().toISOString()})
-  .eq('actingid',currentActing.actingid);
- if(error)return showMsg(error.message,false);
- showMsg('Acting delegation cancelled/ended.');await loadActing();}
-function snapshot(){return{
- section:$('section').value,role:$('role').value,teacherid:$('teacher').value,
- title:$('title').value,headname:$('headName').value,phone:$('phone').value,
- tscno:$('tscNo').value,loginemail:$('loginEmail').value,
- dateappointed:$('dateAppointed').value,dateleft:$('dateLeft').value,
- signaturepath:$('signaturePath').value,
- isactive:$('isActive').checked,canlogin:$('canLogin').checked};}
-function restore(o){
- $('section').value=mySection();fillTeachers();
- $('role').value=o.role||'';$('teacher').value=o.teacherid||'';
- $('title').value=o.title||'';$('headName').value=o.headname||'';
- $('phone').value=o.phone||'';$('tscNo').value=o.tscno||'';
- $('loginEmail').value=o.loginemail||'';
- $('dateAppointed').value=o.dateappointed||'';$('dateLeft').value=o.dateleft||'';
- $('signaturePath').value=o.signaturepath||'';
- $('isActive').checked=!!o.isactive;$('canLogin').checked=!!o.canlogin;
- showSignature(o.signaturepath);}
-function editAdmin(){
- if(!isHead())return showMsg('Only Headteacher/Principal or Acting Deputy can edit Administrators.',false);
- if(!headId)return showMsg('No administrator to edit',false);
- if(editMode){if(original)restore(original);editMode=false;refreshButtons();
-  showMsg('Edit cancelled. Original record restored.');return;}
- original=snapshot();editMode=true;refreshButtons();
- showMsg('You can now edit. Click UPDATE to save or CANCEL to undo.');}
-function validate(){
- if(!isHead())return 'Only Headteacher/Principal or Acting Deputy can manage Administrators and login approval.';
- if(!$('role').value)return 'Select Role';
- if(!$('teacher').value)return 'Select Teacher from the list';
- if(!$('title').value)return 'Select Title';
- if(!$('headName').value.trim())return 'Select Teacher so Name fills automatically';
- if($('canLogin').checked&&!$('loginEmail').value.trim())
-  return 'Enter Login Email, or untick Can Login';
- if($('loginEmail').value.trim()&&!$('loginEmail').value.includes('@'))
-  return 'Enter correct Login Email';
- if($('dateAppointed').value&&$('dateLeft').value&&$('dateLeft').value<$('dateAppointed').value)
-  return 'Date Left cannot be before Date Appointed';
- if(signatureRoles.includes($('role').value)&&!$('signatureFile').files[0]&&!$('signaturePath').value.trim())
-  return 'SIGNATURE IS REQUIRED for '+$('role').value+'!\nSelect signature image.';
- if($('signaturePath').value.includes(':\\')&&!$('signatureFile').files[0])
-  return 'Old local signature path will not work online.\nSelect the signature image again to upload it.';
- return '';}
-async function uploadSignatureIfNeeded(){
- let file=$('signatureFile').files[0];
- if(!file)return $('signaturePath').value.trim()||null;
- let ext=file.name.split('.').pop().toLowerCase();
- let safe=(mySchoolId()+'-'+sectionNames[mySection()]+'-'+$('role').value+'-'+$('headName').value)
-  .toLowerCase().replace(/[^a-z0-9]+/g,'-');
- let path='signatures/'+safe+'.'+ext;
- let {error}=await db.storage.from('learner-photos').upload(path,file,{upsert:true,contentType:file.type});
- if(error)throw error;return path;}
-async function buildRecord(){
- let loginEmail=$('loginEmail').value.trim().toLowerCase()||null;
- return{
-  schoolid:mySchoolId(),role:$('role').value,title:$('title').value,
-  headname:$('headName').value.trim(),phone:$('phone').value.trim(),
-  signaturepath:await uploadSignatureIfNeeded(),
-  isactive:$('isActive').checked,
-  tscno:$('tscNo').value.trim()?Number($('tscNo').value.trim()):null,
-  email:loginEmail,loginemail:loginEmail,canlogin:$('canLogin').checked,
-  dateappointed:$('dateAppointed').value||null,
-  dateleft:$('isActive').checked?null:($('dateLeft').value||null),
-  teacherid:Number($('teacher').value),section:mySection()};}
-async function saveAdmin(){
- let btn=$('btnSave');if(btn.disabled)return;
- let v=validate();if(v)return showMsg(v,false);
- busy(btn,'Saving, please wait...');showMsg('Saving administrator, please wait...');
- try{
-  let existing=await activeRoleInSection();
-  if(existing)throw new Error('BLOCKED!\nThere is already an active '+$('role').value+
-   ' for this section:\n'+existing.headname+'\nClick the existing record in the list and EDIT it.');
-  let record=await buildRecord();
-  let {error}=await db.from('headsofinstitutions').insert(record);
-  if(error)throw error;
-  showMsg('Administrator Saved!');clearForm(false);await loadAdmins();
- }catch(e){showMsg(e.message||'Save failed.',false);}
- finally{btn.textContent='SAVE';refreshButtons();}}
-async function updateAdmin(){
- let btn=$('btnUpdate');if(btn.disabled)return;
- if(!headId)return showMsg('Select administrator first',false);
- let v=validate();if(v)return showMsg(v,false);
- busy(btn,'Updating, please wait...');showMsg('Updating administrator, please wait...');
- try{
-  let existing=await activeRoleInSection(headId);
-  if(existing)throw new Error('BLOCKED! There is already another active '+$('role').value+
-   ' in this section: '+existing.headname);
-  let record=await buildRecord();
-  let {error}=await db.from('headsofinstitutions')
-   .update({isactive:false,canlogin:false})
-   .eq('headid',headId).eq('schoolid',mySchoolId()).eq('section',mySection());
-  if(error)throw error;
-  let {error:insertError}=await db.from('headsofinstitutions').insert(record);
-  if(insertError)throw insertError;
-  showMsg('Updated! Old record kept as Inactive (History).');
-  clearForm(false);await loadAdmins();
- }catch(e){showMsg(e.message||'Update failed.',false);}
- finally{btn.textContent='UPDATE';refreshButtons();}}
-function clearFields(){
- headId=null;editMode=false;original=null;
- $('role').value='';$('teacher').value='';$('title').value='';
- $('headName').value='';$('phone').value='';$('tscNo').value='';
- $('loginEmail').value='';$('dateAppointed').value='';$('dateLeft').value='';
- $('signaturePath').value='';$('signatureFile').value='';
- $('isActive').checked=true;$('canLogin').checked=false;
- $('signaturePreview').style.display='none';
- refreshButtons();renderList();refreshActingPanel();}
-function clearForm(message=true){
- $('section').value=mySection();fillTeachers();$('search').value='';
- clearFields();
- if(message)showMsg('Ready for new administrator.');}
-async function init(){
- if(!currentUser||!currentUser.schoolid||!currentUser.section){location.href='login.html';return}
- loadSchool();
- $('section').innerHTML=`<option value="${mySection()}">${sectionNames[mySection()]}</option>`;
- $('section').value=mySection();$('section').disabled=true;
- await Promise.all([loadTeachers(),loadAdmins()]);
- await loadActing();
- refreshButtons();}
-displaySchool(currentSchool);
-init();
+function signatureUrl(path){if(!path)return '';if(path.startsWith('http'))return path;if(path.includes(':\\')||path.startsWith('C:'))return '';return db.storage.from('learner-photos').getPublicUrl(path).data.publicUrl;}
+function showSignature(path){let url=signatureUrl(path);if(url){$('signaturePreview').src=url;$('signaturePreview').style.display='block'}else $('signaturePreview').style.display='none';}
+async function loadTeachers(){let {data,error}=await db.from('teachers').select('teacherid,teachername,phonenumber,signaturepath,tscno,levelnames,loginemail').eq('schoolid',mySchoolId()).eq('section',mySection()).eq('isdeleted',false).eq('isactive',true).order('teachername');if(error)return showMsg(error.message,false);teachers=data||[];fillTeachers();}
+async function loadAdmins(){let btn=$('btnRefresh');if(btn.disabled)return;busy(btn,'Loading, please wait...');try{let q=db.from('headsofinstitutions').select('*').eq('schoolid',mySchoolId()).eq('section',mySection()).order('role').order('headname');if(!$('showHistory').checked)q=q.eq('isactive',true);let {data,error}=await q;if(error)throw error;admins=data||[];renderList();refreshActingPanel();refreshDOSPanel();}catch(e){showMsg(e.message||'Failed to load administrators.',false);}finally{btn.disabled=false;btn.textContent='Refresh List';}}
+async function loadActing(){let today=new Date().toISOString().slice(0,10);let {data,error}=await db.from('acting_roles').select('*').eq('schoolid',mySchoolId()).eq('section',mySection()).in('status',['Delegated','Active']).order('actingid',{ascending:false});if(error){$('actingStatus').textContent='Acting table not ready: '+error.message;return}let rows=data||[];for(let r of rows){if(r.enddate<today){await db.from('acting_roles').update({status:'Expired',isactive:false,endedat:new Date().toISOString()}).eq('actingid',r.actingid);r.status='Expired';}}rows=rows.filter(r=>r.status!=='Expired');currentActing=rows.find(r=>r.actingrole!=='Director of Studies')||null;currentActingDOS=rows.find(r=>r.actingrole==='Director of Studies')||null;isActing=!!(currentActing&&currentActing.status==='Active'&&currentActing.headid===myHeadId());renderList();refreshActingPanel();refreshDOSPanel();refreshButtons();}
+function renderList(){let q=$('search').value.trim().toLowerCase();let list=admins.filter(h=>!q||(h.headname||'').toLowerCase().includes(q)||(h.role||'').toLowerCase().includes(q));$('list').innerHTML=list.length?list.map(h=>`<div class="headItem ${h.headid===headId?'active':''} ${h.isactive?'':'inactive'}" onclick="selectAdmin(${h.headid})"><b>${esc(h.role||h.title)} - ${esc(h.headname)} - ${sectionNames[h.section]||''}</b>${currentActing&&currentActing.headid===h.headid?`<small><b>${esc(currentActing.status)} Acting ${esc(currentActing.actingrole)} (${esc(currentActing.activationtype)}) until ${esc(currentActing.enddate)}</b></small>`:''}${currentActingDOS&&currentActingDOS.teacherid===h.teacherid?`<small><b>${esc(currentActingDOS.status)} Acting Director of Studies until ${esc(currentActingDOS.enddate)}</b></small>`:''}<small>Phone: ${esc(h.phone||'-')} • TSC: ${esc(h.tscno??'-')} • ${h.isactive?'Active':'Inactive (History)'}</small><small>${h.loginemail?esc(h.loginemail):'No login email'} • ${h.canlogin?'Can login':'Cannot login'}</small></div>`).join(''):'<div class="empty">No administrator found.</div>';}
+function fillTeachers(){let opts='<option value="">Select teacher</option>'+teachers.map(t=>`<option value="${t.teacherid}">${esc(t.teachername)} - ${sectionNames[mySection()]}</option>`).join('');$('teacher').innerHTML=opts;$('dosTeacher').innerHTML=opts;$('teacher').disabled=!isHead()||(!!headId&&!editMode);}
+async function activeRoleInSection(excludeId=null){let {data,error}=await db.from('headsofinstitutions').select('*').eq('schoolid',mySchoolId()).eq('isactive',true).eq('section',mySection()).eq('role',$('role').value);if(error)throw error;return (data||[]).find(h=>h.headid!==excludeId)||null;}
+function teacherChanged(){let t=teachers.find(x=>x.teacherid==$('teacher').value);if(!t)return;$('headName').value=t.teachername||'';$('phone').value=t.phonenumber||'';$('tscNo').value=t.tscno??'';$('signaturePath').value=t.signaturepath||'';if(t.loginemail&&!$('loginEmail').value)$('loginEmail').value=t.loginemail;$('signatureFile').value='';showSignature(t.signaturepath);}
+function previewSignature(){let file=$('signatureFile').files[0];if(!file)return;$('signaturePreview').src=URL.createObjectURL(file);$('signaturePreview').style.display='block';}
+function selectAdmin(id){let h=admins.find(x=>x.headid===id);if(!h)return;headId=h.headid;editMode=false;$('section').value=mySection();fillTeachers();$('role').value=h.role||'';$('teacher').value=h.teacherid||'';$('title').value=h.title||'';$('headName').value=h.headname||'';$('phone').value=h.phone||'';$('tscNo').value=h.tscno??'';$('loginEmail').value=h.loginemail||h.email||'';$('dateAppointed').value=h.dateappointed||'';$('dateLeft').value=h.dateleft||'';$('signaturePath').value=h.signaturepath||'';$('signatureFile').value='';$('isActive').checked=!!h.isactive;$('canLogin').checked=!!h.canlogin;showSignature(h.signaturepath);if(!h.isactive)showMsg('This is an old history record (Inactive).');refreshButtons();renderList();refreshActingPanel();refreshDOSPanel();}
+function refreshDateLeft(){let locked=!isHead()||(!!headId&&!editMode);$('dateLeft').disabled=locked||$('isActive').checked;if($('isActive').checked)$('dateLeft').value='';}
+function refreshButtons(){let locked=!isHead()||(!!headId&&!editMode);['role','teacher','title','loginEmail','dateAppointed','signatureFile','isActive','canLogin'].forEach(id=>$(id).disabled=locked);$('section').disabled=true;$('btnSave').disabled=!isHead()||!!headId;$('btnEdit').disabled=!isHead()||!headId;$('btnEdit').textContent=editMode?'CANCEL':'EDIT';$('btnUpdate').disabled=!isHead()||!editMode;refreshDateLeft();}
+function refreshActingPanel(){let h=admins.find(x=>x.headid===headId);let canDelegate=isHead()&&h&&deputyRoles.includes(h.role)&&h.isactive;$('actingPanel').style.display=(isHead()&&(canDelegate||currentActing))?'block':'none';$('btnDelegate').disabled=!canDelegate||!!currentActing;$('btnEndActing').style.display=currentActing?'inline-block':'none';$('actingStatus').textContent=currentActing?currentActing.deputyname+' - '+currentActing.status+' Acting '+currentActing.actingrole+' ('+currentActing.activationtype+') until '+currentActing.enddate+'. Reason: '+currentActing.reason:canDelegate?'Delegate '+h.headname+' as Acting '+actingTitle():'Select an active Deputy.';}
+function refreshDOSPanel(){$('dosPanel').style.display=canDelegateDOS()?'block':'none';$('btnDelegateDOS').disabled=!canDelegateDOS()||!!currentActingDOS;$('btnEndDOS').style.display=currentActingDOS?'inline-block':'none';$('dosStatus').textContent=currentActingDOS?currentActingDOS.deputyname+' - '+currentActingDOS.status+' Acting Director of Studies until '+currentActingDOS.enddate+'. Reason: '+currentActingDOS.reason:'Select any teacher to act as Director of Studies.';}
+async function delegateActing(){if(!isHead())return showMsg('Only Headteacher/Principal can delegate Acting.',false);let h=admins.find(x=>x.headid===headId);if(!h||!deputyRoles.includes(h.role))return showMsg('Select a Deputy first.',false);if(!$('actingStart').value||!$('actingEnd').value||!$('actingReason').value.trim())return showMsg('Enter Acting Start Date, End Date and Reason.',false);if($('actingEnd').value<$('actingStart').value)return showMsg('End Date cannot be before Start Date.',false);let {error}=await db.from('acting_roles').insert({schoolid:mySchoolId(),section:mySection(),headid:h.headid,teacherid:h.teacherid,deputyname:h.headname,deputyrole:h.role,actingrole:actingTitle(),reason:$('actingReason').value.trim(),startdate:$('actingStart').value,enddate:$('actingEnd').value,isactive:false,activationtype:'Delegated',delegatedbyheadid:myHeadId(),delegatedbyname:currentUser.name||currentUser.headname||myRole(),status:'Delegated'});if(error)return showMsg(error.message,false);showMsg('Delegated. Deputy must Accept/Activate on Dashboard.');await loadActing();}
+async function delegateDOS(){if(!canDelegateDOS())return showMsg('Only Head or Deputy can delegate Acting DOS.',false);let t=teachers.find(x=>x.teacherid==$('dosTeacher').value);if(!t)return showMsg('Select a teacher for Acting DOS first.',false);if(!$('dosStart').value||!$('dosEnd').value||!$('dosReason').value.trim())return showMsg('Enter Acting DOS Start Date, End Date and Reason.',false);if($('dosEnd').value<$('dosStart').value)return showMsg('End Date cannot be before Start Date.',false);let admin=admins.find(x=>x.teacherid===t.teacherid&&x.isactive);let {error}=await db.from('acting_roles').insert({schoolid:mySchoolId(),section:mySection(),headid:admin?admin.headid:null,teacherid:t.teacherid,deputyname:t.teachername,deputyrole:admin?admin.role:'Teacher',actingrole:'Director of Studies',reason:$('dosReason').value.trim(),startdate:$('dosStart').value,enddate:$('dosEnd').value,isactive:false,activationtype:'Delegated',delegatedbyheadid:myHeadId(),delegatedbyname:currentUser.name||currentUser.headname||myRole(),status:'Delegated'});if(error)return showMsg(error.message,false);showMsg('Acting Director of Studies delegated to '+t.teachername+'.');await loadActing();}
+async function endActing(){if(!currentActing||!isHead())return;let {error}=await db.from('acting_roles').update({status:currentActing.status==='Delegated'?'Cancelled':'Ended',isactive:false,endedat:new Date().toISOString()}).eq('actingid',currentActing.actingid);if(error)return showMsg(error.message,false);showMsg('Acting delegation cancelled/ended.');await loadActing();}
+async function endDOS(){if(!currentActingDOS||!canDelegateDOS())return;let {error}=await db.from('acting_roles').update({status:currentActingDOS.status==='Delegated'?'Cancelled':'Ended',isactive:false,endedat:new Date().toISOString()}).eq('actingid',currentActingDOS.actingid);if(error)return showMsg(error.message,false);showMsg('Acting DOS cancelled/ended.');await loadActing();}
+function snapshot(){return{section:$('section').value,role:$('role').value,teacherid:$('teacher').value,title:$('title').value,headname:$('headName').value,phone:$('phone').value,tscno:$('tscNo').value,loginemail:$('loginEmail').value,dateappointed:$('dateAppointed').value,dateleft:$('dateLeft').value,signaturepath:$('signaturePath').value,isactive:$('isActive').checked,canlogin:$('canLogin').checked};}
+function restore(o){$('section').value=mySection();fillTeachers();$('role').value=o.role||'';$('teacher').value=o.teacherid||'';$('title').value=o.title||'';$('headName').value=o.headname||'';$('phone').value=o.phone||'';$('tscNo').value=o.tscno||'';$('loginEmail').value=o.loginemail||'';$('dateAppointed').value=o.dateappointed||'';$('dateLeft').value=o.dateleft||'';$('signaturePath').value=o.signaturepath||'';$('isActive').checked=!!o.isactive;$('canLogin').checked=!!o.canlogin;showSignature(o.signaturepath);}
+function editAdmin(){if(!isHead())return showMsg('Only Headteacher/Principal or Acting Deputy can edit Administrators.',false);if(!headId)return showMsg('No administrator to edit',false);if(editMode){if(original)restore(original);editMode=false;refreshButtons();showMsg('Edit cancelled. Original record restored.');return;}original=snapshot();editMode=true;refreshButtons();showMsg('You can now edit. Click UPDATE to save or CANCEL to undo.');}
+function validate(){if(!isHead())return 'Only Headteacher/Principal or Acting Deputy can manage Administrators and login approval.';if(!$('role').value)return 'Select Role';if(!$('teacher').value)return 'Select Teacher from the list';if(!$('title').value)return 'Select Title';if(!$('headName').value.trim())return 'Select Teacher so Name fills automatically';if($('canLogin').checked&&!$('loginEmail').value.trim())return 'Enter Login Email, or untick Can Login';if($('loginEmail').value.trim()&&!$('loginEmail').value.includes('@'))return 'Enter correct Login Email';if($('dateAppointed').value&&$('dateLeft').value&&$('dateLeft').value<$('dateAppointed').value)return 'Date Left cannot be before Date Appointed';if(signatureRoles.includes($('role').value)&&!$('signatureFile').files[0]&&!$('signaturePath').value.trim())return 'SIGNATURE IS REQUIRED for '+$('role').value+'!\nSelect signature image.';if($('signaturePath').value.includes(':\\')&&!$('signatureFile').files[0])return 'Old local signature path will not work online.\nSelect the signature image again to upload it.';return '';}
+async function uploadSignatureIfNeeded(){let file=$('signatureFile').files[0];if(!file)return $('signaturePath').value.trim()||null;let ext=file.name.split('.').pop().toLowerCase();let safe=(mySchoolId()+'-'+sectionNames[mySection()]+'-'+$('role').value+'-'+$('headName').value).toLowerCase().replace(/[^a-z0-9]+/g,'-');let path='signatures/'+safe+'.'+ext;let {error}=await db.storage.from('learner-photos').upload(path,file,{upsert:true,contentType:file.type});if(error)throw error;return path;}
+async function buildRecord(authuserid=null){let loginEmail=$('loginEmail').value.trim().toLowerCase()||null;return{schoolid:mySchoolId(),role:$('role').value,title:$('title').value,headname:$('headName').value.trim(),phone:$('phone').value.trim(),signaturepath:await uploadSignatureIfNeeded(),isactive:$('isActive').checked,tscno:$('tscNo').value.trim()?Number($('tscNo').value.trim()):null,email:loginEmail,loginemail:loginEmail,canlogin:$('canLogin').checked,dateappointed:$('dateAppointed').value||null,dateleft:$('isActive').checked?null:($('dateLeft').value||null),teacherid:Number($('teacher').value),section:mySection(),authuserid:authuserid};}
+async function syncTeacherLogin(record){if(!record.teacherid)return;await db.from('teachers').update({loginemail:record.loginemail,email:record.loginemail,canlogin:record.canlogin&&record.isactive}).eq('teacherid',record.teacherid).eq('schoolid',mySchoolId());}
+async function insertAdmin(record){let {error}=await db.from('headsofinstitutions').insert(record);if(!error)return;delete record.authuserid;let retry=await db.from('headsofinstitutions').insert(record);if(retry.error)throw retry.error;}
+async function saveAdmin(){let btn=$('btnSave');if(btn.disabled)return;let v=validate();if(v)return showMsg(v,false);busy(btn,'Saving, please wait...');showMsg('Saving administrator, please wait...');try{let existing=await activeRoleInSection();if(existing)throw new Error('BLOCKED!\nThere is already an active '+$('role').value+' for this section:\n'+existing.headname+'\nClick the existing record in the list and EDIT it.');let record=await buildRecord();await insertAdmin(record);await syncTeacherLogin(record);showMsg('Administrator Saved!');clearForm(false);await loadAdmins();}catch(e){showMsg(e.message||'Save failed.',false);}finally{btn.textContent='SAVE';refreshButtons();}}
+async function updateAdmin(){let btn=$('btnUpdate');if(btn.disabled)return;if(!headId)return showMsg('Select administrator first',false);let v=validate();if(v)return showMsg(v,false);busy(btn,'Updating, please wait...');showMsg('Updating administrator, please wait...');try{let existing=await activeRoleInSection(headId);if(existing)throw new Error('BLOCKED! There is already another active '+$('role').value+' in this section: '+existing.headname);let old=admins.find(x=>x.headid===headId);let keepAuth=(old&&old.teacherid==$('teacher').value)?(old.authuserid||null):null;let record=await buildRecord(keepAuth);let {error}=await db.from('headsofinstitutions').update({isactive:false,canlogin:false}).eq('headid',headId).eq('schoolid',mySchoolId()).eq('section',mySection());if(error)throw error;await insertAdmin(record);await syncTeacherLogin(record);showMsg('Updated! Old record kept as Inactive (History).');clearForm(false);await loadAdmins();}catch(e){showMsg(e.message||'Update failed.',false);}finally{btn.textContent='UPDATE';refreshButtons();}}
+function clearFields(){headId=null;editMode=false;original=null;$('role').value='';$('teacher').value='';$('title').value='';$('headName').value='';$('phone').value='';$('tscNo').value='';$('loginEmail').value='';$('dateAppointed').value='';$('dateLeft').value='';$('signaturePath').value='';$('signatureFile').value='';$('isActive').checked=true;$('canLogin').checked=false;$('signaturePreview').style.display='none';refreshButtons();renderList();refreshActingPanel();refreshDOSPanel();}
+function clearForm(message=true){$('section').value=mySection();fillTeachers();$('search').value='';clearFields();if(message)showMsg('Ready for new administrator.');}
+async function init(){if(!currentUser||!currentUser.schoolid||!currentUser.section){location.href='login.html';return}loadSchool();$('section').innerHTML=`<option value="${mySection()}">${sectionNames[mySection()]}</option>`;$('section').value=mySection();$('section').disabled=true;await Promise.all([loadTeachers(),loadAdmins()]);await loadActing();refreshButtons();}
+displaySchool(currentSchool);init();
 </script></body></html>
