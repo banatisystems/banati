@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -99,8 +99,10 @@ document.getElementById('regForm').addEventListener('submit', async e => {
   msg.style.color = '#0a327e';
   msg.textContent = 'Please wait...';
 
-  const { error: authError } = await supabaseClient.auth.signUp({
-    email: v('heademail').toLowerCase(),
+  const headEmail = v('heademail').toLowerCase();
+
+  const { data: authData, error: authError } = await supabaseClient.auth.signUp({
+    email: headEmail,
     password: v('password')
   });
 
@@ -112,6 +114,15 @@ document.getElementById('regForm').addEventListener('submit', async e => {
     return;
   }
 
+  if (authData.user && authData.user.identities && authData.user.identities.length === 0) {
+    msg.style.color = 'red';
+    msg.textContent = 'This head email already has an account. Use a different email or login.';
+    btn.disabled = false;
+    btn.textContent = 'Register School';
+    return;
+  }
+
+  const authUserId = authData.user ? authData.user.id : null;
   const today = new Date();
   const type = v('schooltype');
 
@@ -144,7 +155,7 @@ document.getElementById('regForm').addEventListener('submit', async e => {
       status: 'Pending Approval',
       headname: v('headname'),
       headtitle: v('headtitle'),
-      heademail: v('heademail').toLowerCase(),
+      heademail: headEmail,
       headphone: v('headphone') || null,
       headtsc: v('headtsc') || null
     }])
@@ -163,29 +174,94 @@ document.getElementById('regForm').addEventListener('submit', async e => {
     type === 'Primary School' ? 1 :
     type === 'Junior School' ? 2 : 3;
 
-  const headRole =
-    type === 'Senior School' ? 'Principal' : 'Headteacher';
+  const headTitle = v('headtitle');
 
-  const { error: headError } = await supabaseClient
+  // Head is teacher number 1
+  let teacherInsert = await supabaseClient
+    .from('teachers')
+    .insert([{
+      schoolid: data.schoolid,
+      teachername: v('headname'),
+      email: headEmail,
+      loginemail: headEmail,
+      canlogin: true,
+      isdeleted: false,
+      section: section,
+      teachernumber: 1,
+      authuserid: authUserId
+    }])
+    .select('teacherid')
+    .single();
+
+  // Fallback if teachernumber/authuserid columns are not yet added
+  if (teacherInsert.error) {
+    teacherInsert = await supabaseClient
+      .from('teachers')
+      .insert([{
+        schoolid: data.schoolid,
+        teachername: v('headname'),
+        email: headEmail,
+        loginemail: headEmail,
+        canlogin: true,
+        isdeleted: false,
+        section: section
+      }])
+      .select('teacherid')
+      .single();
+  }
+
+  if (teacherInsert.error) {
+    msg.style.color = 'red';
+    msg.textContent = 'School saved, but head teacher record failed: ' + teacherInsert.error.message;
+    btn.disabled = false;
+    btn.textContent = 'Register School';
+    return;
+  }
+
+  const teacherId = teacherInsert.data.teacherid;
+
+  let headInsert = await supabaseClient
     .from('headsofinstitutions')
     .insert([{
       schoolid: data.schoolid,
-      role: headRole,
-      title: headRole,
+      teacherid: teacherId,
+      authuserid: authUserId,
+      role: headTitle,
+      title: headTitle,
       headname: v('headname'),
       phone: v('headphone') || null,
       tscno: v('headtsc') ? Number(v('headtsc')) : null,
-      email: v('heademail').toLowerCase(),
-      loginemail: v('heademail').toLowerCase(),
+      email: headEmail,
+      loginemail: headEmail,
       isactive: true,
       canlogin: true,
       section: section,
       dateappointed: today.toISOString().slice(0,10)
     }]);
 
-  if (headError) {
+  // Fallback if teacherid/authuserid columns are not yet added
+  if (headInsert.error) {
+    headInsert = await supabaseClient
+      .from('headsofinstitutions')
+      .insert([{
+        schoolid: data.schoolid,
+        role: headTitle,
+        title: headTitle,
+        headname: v('headname'),
+        phone: v('headphone') || null,
+        tscno: v('headtsc') ? Number(v('headtsc')) : null,
+        email: headEmail,
+        loginemail: headEmail,
+        isactive: true,
+        canlogin: true,
+        section: section,
+        dateappointed: today.toISOString().slice(0,10)
+      }]);
+  }
+
+  if (headInsert.error) {
     msg.style.color = 'red';
-    msg.textContent = 'School saved, but head login failed: ' + headError.message;
+    msg.textContent = 'School saved, but head login failed: ' + headInsert.error.message;
     btn.disabled = false;
     btn.textContent = 'Register School';
     return;
